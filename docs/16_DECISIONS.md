@@ -75,6 +75,7 @@ Format: **Konteks → Keputusan → Konsekuensi**. Tambah ADR baru di bagian baw
 - **Konsekuensi**: Kebocoran DB tidak langsung membocorkan sesi; revokasi mudah (hapus baris).
 
 <!-- Tambah ADR baru di bawah ini -->
+
 ## ADR-015: npm untuk dashboard
 - **Konteks**: Repo hanya memakai satu package manager untuk dashboard; pnpm menambah dependensi global dan langkah CI.
 - **Keputusan**: Dashboard memakai `npm` dengan `package-lock.json`; CI dan rilis memakai `npm ci`.
