@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.0"
+          cache: true
+
+      - name: Build dashboard
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run generate
+
+      - name: Embed dashboard
+        run: |
+          rm -rf internal/httpapi/webui/dist
+          cp -r web/.output/public internal/httpapi/webui/dist
+
+      - name: Build binaries
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for arch in amd64 arm64; do
+            mkdir -p "dist/$arch"
+            for cmd in stranos stranos-agent; do
+              CGO_ENABLED=0 GOOS=linux GOARCH="$arch" \
+                go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
+                -o "dist/$arch/$cmd" "./cmd/${cmd}"
+              tar -C "dist/$arch" -czf "dist/${cmd}_${VERSION#v}_linux_${arch}.tar.gz" "$cmd"
+            done
+            rm -rf "dist/$arch"
+          done
+          cd dist
+          sha256sum *.tar.gz > checksums.txt
+          for f in *.tar.gz; do sha256sum "$f" | awk '{print $1}' > "$f.sha256"; done
+          cat checksums.txt
+
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.tar.gz
+            dist/*.sha256
+            dist/checksums.txt
+          generate_release_notes: true

@@ -1,0 +1,43 @@
+[Unit]
+Description=Stranos root agent
+Documentation=https://github.com/stranos/stranos
+After=network-online.target
+Wants=network-online.target
+Requires=mariadb.service
+
+[Service]
+Type=simple
+Group=stranos
+EnvironmentFile=/etc/stranos/stranos.env
+EnvironmentFile=-/etc/stranos/agent.env
+ExecStart=/usr/local/bin/stranos-agent
+Restart=on-failure
+RestartSec=2
+RuntimeDirectory=stranos
+RuntimeDirectoryMode=0750
+
+# The agent must run as root to manage system users, units, and Caddy snippets,
+# but it accepts only the narrow HTTP API on the unix socket.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectProc=invisible
+ProcSubset=pid
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE CAP_SETUID CAP_SETGID CAP_KILL
+AmbientCapabilities=
+SystemCallArchitectures=native
+ReadWritePaths=/srv/apps /etc/stranos/env /etc/caddy/apps.d /etc/systemd/system /opt/stranos /run/stranos /var/lib/stranos/staging /etc/passwd /etc/group /etc/shadow /etc/gshadow -/etc/subuid -/etc/subgid -/etc/.pwd.lock
+
+[Install]
+WantedBy=multi-user.target

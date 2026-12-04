@@ -1,0 +1,38 @@
+{
+	email {$ACME_EMAIL}
+}
+
+# Dashboard and control plane.
+{$DASHBOARD_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "default-src 'self'; img-src 'self' https://avatars.githubusercontent.com data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'"
+	}
+	@upload path /api/v1/ci/builds/*/artifact
+	request_body @upload {
+		max_size 220MB
+	}
+	reverse_proxy 127.0.0.1:8080 {
+		flush_interval -1
+		transport http {
+			read_timeout 10m
+		}
+	}
+}
+
+# Automatic project subdomains. Each project is a snippet in apps.d.
+*.{$APPS_DOMAIN} {
+	tls {
+		dns {$DNS_PROVIDER} {env.DNS_API_TOKEN}
+	}
+	encode zstd gzip
+	header -Server
+	import /etc/caddy/apps.d/*.caddy
+	handle {
+		respond "Not found" 404
+	}
+}

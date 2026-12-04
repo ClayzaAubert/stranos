@@ -1,0 +1,46 @@
+[Unit]
+Description=Stranos control plane
+Documentation=https://github.com/stranos/stranos
+After=network-online.target mariadb.service stranos-agent.service
+Wants=network-online.target
+Requires=mariadb.service
+
+[Service]
+Type=simple
+User=stranos
+Group=stranos
+WorkingDirectory=/var/lib/stranos
+EnvironmentFile=/etc/stranos/stranos.env
+ExecStart=/usr/local/bin/stranos
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=30
+KillMode=mixed
+
+# Hardening. The control plane does not need root and only writes its own state.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectProc=invisible
+ProcSubset=pid
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+UMask=0027
+ReadWritePaths=/var/lib/stranos
+
+[Install]
+WantedBy=multi-user.target

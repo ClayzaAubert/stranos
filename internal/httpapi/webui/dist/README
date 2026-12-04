@@ -1,0 +1,2 @@
+Placeholder so `go build` works before the Nuxt dashboard is generated.
+Run `make build` (or `npm run generate` in web/ and copy .output/public).

@@ -1,0 +1,12 @@
+/bin/
+/tmp/
+*.test
+*.out
+node_modules/
+web/.nuxt/
+web/.output/
+.env
+.DS_Store
+/dist/
+/internal/httpapi/webui/dist/*
+!/internal/httpapi/webui/dist/README
