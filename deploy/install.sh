@@ -424,7 +424,10 @@ if [ "$NO_UFW" -eq 0 ]; then
   ufw --force enable >/dev/null || warn "could not enable ufw"
 fi
 if command -v nft >/dev/null; then
-  nft -f "$SRC/deploy/nftables.conf" || warn "could not apply nftables rules"
+  nft_tmp=$(mktemp)
+  sed "s/tcp dport 8080/tcp dport ${LISTEN_ADDR##*:}/g" "$SRC/deploy/nftables.conf" > "$nft_tmp"
+  nft -f "$nft_tmp" || warn "could not apply nftables rules"
+  rm -f "$nft_tmp"
 fi
 
 log "starting services"
