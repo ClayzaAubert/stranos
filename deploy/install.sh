@@ -441,7 +441,7 @@ if command -v caddy >/dev/null; then
 fi
 
 sleep 2
-if curl -fsS --max-time 5 http://127.0.0.1:8080/healthz >/dev/null; then
+if curl -fsS --max-time 5 http://${LISTEN_ADDR}/healthz >/dev/null; then
   HEALTH=ok
 else
   HEALTH=failed
