@@ -8,7 +8,7 @@
     "generate": "nuxt generate && node scripts/externalize-inline.mjs",
     "preview": "nuxt preview",
     "typecheck": "nuxt typecheck",
-    "lint": "eslint .",
+    "lint": "nuxt prepare && eslint .",
     "test:unit": "vitest run"
   },
   "dependencies": {
