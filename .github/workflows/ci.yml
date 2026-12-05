@@ -111,6 +111,9 @@ jobs:
           done
           cat /tmp/stranos-e2e.log
           exit 1
+      - name: Install E2E dependencies
+        run: npm ci --no-audit --no-fund
+        working-directory: e2e
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
         working-directory: e2e
