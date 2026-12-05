@@ -8,6 +8,8 @@
 #   --yes                  non-interactive (all required values must be flags/env)
 #   --skip-dns-check       skip dashboard/wildcard DNS verification
 #   --no-ufw               do not modify the firewall
+#   --listen-addr ADDR     control plane bind address (default: 127.0.0.1:8080)
+#   --skip-mariadb-tuning  keep an existing MariaDB configuration untouched
 #   --version vX.Y.Z       release version to download (default: local binaries if present)
 #   --arch amd64|arm64     target architecture (default: host)
 #   --dashboard-domain FQDN
@@ -29,6 +31,8 @@ BASE_URL="${STRANOS_BASE_URL:-https://github.com/ClayzaAubert/stranos/releases/d
 YES=0
 SKIP_DNS=0
 NO_UFW=0
+SKIP_MARIADB_TUNING=0
+LISTEN_ADDR="${LISTEN_ADDR:-127.0.0.1:8080}"
 VERSION=""
 ARCH=""
 DASHBOARD_DOMAIN="${DASHBOARD_DOMAIN:-}"
@@ -61,6 +65,8 @@ Flags:
   --yes                  non-interactive (all required values must be flags/env)
   --skip-dns-check       skip dashboard/wildcard DNS verification
   --no-ufw               do not modify the firewall
+  --listen-addr ADDR     control plane bind address (default: 127.0.0.1:8080)
+  --skip-mariadb-tuning  keep an existing MariaDB configuration untouched
   --version vX.Y.Z       release version to download (default: local binaries if present)
   --arch amd64|arm64     target architecture (default: host)
   --dashboard-domain FQDN
@@ -85,6 +91,8 @@ while [ $# -gt 0 ]; do
     --yes) YES=1 ;;
     --skip-dns-check) SKIP_DNS=1 ;;
     --no-ufw) NO_UFW=1 ;;
+    --listen-addr) LISTEN_ADDR="${2:?}"; shift ;;
+    --skip-mariadb-tuning) SKIP_MARIADB_TUNING=1 ;;
     --version) VERSION="${2:?}"; shift ;;
     --arch) ARCH="${2:?}"; shift ;;
     --dashboard-domain) DASHBOARD_DOMAIN="${2:?}"; shift ;;
@@ -298,9 +306,14 @@ install -d -m 0755 -o root -g root /opt/stranos
 install -d -m 0700 -o root -g root /var/backups/stranos
 
 log "configuring MariaDB"
-install -m 0644 "$SRC/deploy/99-stranos.cnf" /etc/mysql/mariadb.conf.d/99-stranos.cnf
-systemctl enable --now mariadb >/dev/null
-systemctl restart mariadb
+if [ "$SKIP_MARIADB_TUNING" -eq 0 ]; then
+  install -m 0644 "$SRC/deploy/99-stranos.cnf" /etc/mysql/mariadb.conf.d/99-stranos.cnf
+  systemctl enable --now mariadb >/dev/null
+  systemctl restart mariadb
+else
+  log "keeping existing MariaDB configuration (--skip-mariadb-tuning)"
+  systemctl enable --now mariadb >/dev/null 2>&1 || true
+fi
 
 
 mariadb <<SQL
@@ -321,7 +334,7 @@ fi
 log "writing configuration"
 cat > "$ENV_FILE" <<EOF
 STRANOS_ENV=production
-LISTEN_ADDR=127.0.0.1:8080
+LISTEN_ADDR=${LISTEN_ADDR}
 LOG_LEVEL=info
 DASHBOARD_DOMAIN=${DASHBOARD_DOMAIN}
 APPS_DOMAIN=${APPS_DOMAIN}

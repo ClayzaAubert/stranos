@@ -40,7 +40,7 @@ Langkah:
 12. **GitHub App**: bila belum ada kredensial, cetak URL `https://DASHBOARD_DOMAIN/setup` untuk manifest flow (atau minta ID/secret/pem manual).
 13. **Ringkasan**: URL dashboard, lokasi berkas, cara melihat log, langkah berikutnya.
 
-Opsi: `--yes` (non-interaktif), `--skip-dns-check`, `--version vX.Y.Z`, `--no-ufw`, `--arch`.
+Opsi: `--yes` (non-interaktif), `--skip-dns-check`, `--version vX.Y.Z`, `--no-ufw`, `--arch`, `--listen-addr` (default `127.0.0.1:8080`), dan `--skip-mariadb-tuning` bila MariaDB dipakai bersama layanan lain.
 
 ## 4. Setelah instalasi
 

@@ -16,7 +16,7 @@
 	request_body @upload {
 		max_size 220MB
 	}
-	reverse_proxy 127.0.0.1:8080 {
+	reverse_proxy {$LISTEN_ADDR} {
 		flush_interval -1
 		transport http {
 			read_timeout 10m

@@ -7,7 +7,7 @@ Semua konfigurasi dari environment variable, biasanya dimuat dari `/etc/stranos/
 | Variabel | Wajib | Default | Keterangan |
 |---|---|---|---|
 | `STRANOS_ENV` | Tidak | `production` | `production` atau `development` |
-| `LISTEN_ADDR` | Tidak | `127.0.0.1:8080` | Alamat control plane |
+| `LISTEN_ADDR` | Tidak | `127.0.0.1:8080` | Alamat control plane; installer dapat mengubahnya lewat `--listen-addr` bila port 8080 sudah dipakai |
 | `LOG_LEVEL` | Tidak | `info` | `debug`, `info`, `warn`, `error` |
 | `DATA_DIR` | Tidak | `/var/lib/stranos` | Staging dan log build |
 | `STAGING_DIR` | Tidak | `$DATA_DIR/staging` | |
