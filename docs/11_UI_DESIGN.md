@@ -1,6 +1,6 @@
 # 11. Desain UI Dashboard
 
-Referensi: dashboard Vercel (gaya Geist). Prinsip: padat tapi lega, kontras tinggi, sedikit warna, status selalu jelas. **Tema dark adalah default dan satu-satunya di MVP**; token dibuat agar light mode mudah ditambah. Implementasi teknis ada di `12_FRONTEND_NUXT.md`.
+Referensi: dashboard developer yang padat (Vercel/Linear), bukan template SaaS generik. Prinsip: padat tapi lega, kontras tinggi, sedikit warna, status selalu jelas. **Tema dark adalah default dan satu-satunya di MVP**; token dibuat agar light mode mudah ditambah. Implementasi teknis ada di `12_FRONTEND_NUXT.md`.
 
 ## 1. Prinsip
 
@@ -23,7 +23,7 @@ Referensi: dashboard Vercel (gaya Geist). Prinsip: padat tapi lega, kontras ting
   --border-strong: #404040;
   --text:          #ededed;
   --text-muted:    #a1a1a1;
-  --text-subtle:   #6b6b6b;
+  --text-subtle:   #9ca3af;   /* minimal 4.5:1 di atas #000 */
   --accent:        #0070f3;
   --accent-hover:  #3291ff;
   --accent-text:   #ffffff;
@@ -36,8 +36,8 @@ Referensi: dashboard Vercel (gaya Geist). Prinsip: padat tapi lega, kontras ting
   --radius-lg:     12px;
   --shadow:        0 0 0 1px var(--border);   /* garis, bukan bayangan */
 
-  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
 ```
 

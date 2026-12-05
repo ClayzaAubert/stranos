@@ -190,7 +190,15 @@
     "refresh": "Run checks again",
     "adminOnly": "Only administrators can view setup checks.",
     "ok": "OK",
-    "failed": "Needs attention"
+    "failed": "Needs attention",
+    "checks": {
+      "dns_dashboard": "Dashboard DNS",
+      "dns_apps_wildcard": "Apps wildcard DNS",
+      "tls": "TLS certificate",
+      "github_app": "GitHub App",
+      "db": "Database",
+      "agent": "Agent socket"
+    }
   },
   "new": {
     "title": "Import a repository",

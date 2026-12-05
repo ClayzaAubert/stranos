@@ -2,7 +2,7 @@
 // /_nuxt so the dashboard can run under a strict `script-src 'self'` CSP.
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { extname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const publicDir = fileURLToPath(new URL('../.output/public/', import.meta.url))
@@ -15,12 +15,23 @@ function executable(attrs) {
   return type === 'module' || type === 'text/javascript' || type === 'application/javascript'
 }
 
+async function htmlFiles(dir) {
+  const out = []
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (entry.name === '_nuxt') continue
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) out.push(...await htmlFiles(path))
+    else if (extname(entry.name) === '.html') out.push(path)
+  }
+  return out
+}
+
 await mkdir(nuxtDir, { recursive: true })
-const entries = (await readdir(publicDir)).filter((name) => name.endsWith('.html'))
+const entries = await htmlFiles(publicDir)
 let converted = 0
 
-for (const name of entries) {
-  const path = join(publicDir, name)
+for (const path of entries) {
+  const name = relative(publicDir, path)
   const html = await readFile(path, 'utf8')
   const extracted = []
 
@@ -47,6 +58,7 @@ for (const name of entries) {
 
   await writeFile(path, next, 'utf8')
   converted++
+  if (process.env.STRANOS_DEBUG_BUILD) console.log(`  externalized ${name}`)
 }
 
 console.log(`externalized inline scripts in ${converted} html files`)

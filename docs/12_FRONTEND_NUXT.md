@@ -6,10 +6,12 @@ Dashboard dibuat dengan **Nuxt (mode SPA)**, dibuild statis, lalu di-embed ke bi
 
 | Hal | Pilihan | Alasan |
 |---|---|---|
+| Framework | **Nuxt 4** (`app/` srcDir) | Struktur dan toolchain terbaru |
 | Rendering | `ssr: false` (SPA), `nuxt generate` | Dashboard di balik login, SEO tidak perlu, tanpa Node di server |
 | UI kit | `@nuxt/ui` + Tailwind | Komponen aksesibel, tema dark mudah |
-| Font | `@nuxt/fonts` (Geist) | Self-host, bebas CDN |
-| Ikon | `@nuxt/icon` (set Lucide) | Ringan, di-bundle sesuai pemakaian |
+| Font | `@nuxt/fonts` (IBM Plex Sans/Mono, subset latin) | Self-host, bebas CDN, 108 KB total |
+| Ikon | `@nuxt/icon` + `@iconify-json/lucide` (client bundle) | Tanpa panggilan Iconify API saat runtime |
+| Brand | `public/logo*.svg`, `avatar.png`, `og-image.png` | Wordmark, favicon, avatar fallback, OG |
 | i18n | `@nuxtjs/i18n` (default `en`, siap `id`) | Semua teks lewat kunci |
 | Utilitas | `@vueuse/nuxt` | `useEventSource`, `useClipboard`, dll |
 | State | Composables + `useState`; Pinia hanya bila perlu | Sederhana |
@@ -18,31 +20,47 @@ Dashboard dibuat dengan **Nuxt (mode SPA)**, dibuild statis, lalu di-embed ke bi
 
 ## 2. Konfigurasi
 
-`nuxt.config.ts`:
+`nuxt.config.ts` (ringkas; sumber lengkap ada di repo):
 
 ```ts
 export default defineNuxtConfig({
   ssr: false,
-  modules: ['@nuxt/ui', '@nuxt/fonts', '@nuxt/icon', '@nuxtjs/i18n', '@vueuse/nuxt'],
+  modules: ['@nuxt/ui', '@nuxt/fonts', '@nuxtjs/i18n', '@vueuse/nuxt', '@nuxt/eslint'],
   devtools: { enabled: false },
   colorMode: { preference: 'dark', fallback: 'dark', classSuffix: '' },
   css: ['~/assets/css/main.css'],
-  fonts: { families: [{ name: 'Geist', provider: 'fontsource' }, { name: 'Geist Mono', provider: 'fontsource' }] },
-  i18n: { defaultLocale: 'en', strategy: 'no_prefix', locales: [{ code: 'en', file: 'en.json' }, { code: 'id', file: 'id.json' }] },
-  app: { head: { title: 'Stranos', meta: [{ name: 'color-scheme', content: 'dark' }] } },
-  nitro: {
-    devProxy: {
-      '/api':      { target: 'http://127.0.0.1:8080/api',      changeOrigin: false },
-      '/auth':     { target: 'http://127.0.0.1:8080/auth',     changeOrigin: false },
-      '/github':   { target: 'http://127.0.0.1:8080/github',   changeOrigin: false }
-    }
+  // Dashboard di-embed sebagai file statis: tidak ada server Nitro untuk
+  // menyajikan ikon. Bungkus set Lucide ke client bundle.
+  icon: {
+    mode: 'svg',
+    provider: 'none',
+    clientBundle: {
+      scan: { globInclude: ['app/**/*.{vue,ts}', 'node_modules/@nuxt/ui/dist/**'], globExclude: [] },
+      icons: ['lucide:chevron-down', 'lucide:check', 'lucide:x', 'lucide:loader-circle', 'lucide:menu'],
+    },
   },
-  typescript: { strict: true, typeCheck: true },
-  experimental: { payloadExtraction: false }
+  fonts: {
+    families: [
+      { name: 'IBM Plex Sans', provider: 'fontsource', weights: [400, 500, 600], subsets: ['latin'] },
+      { name: 'IBM Plex Mono', provider: 'fontsource', weights: [400, 500], subsets: ['latin'] },
+    ],
+  },
+  i18n: {
+    defaultLocale: 'en', strategy: 'no_prefix',
+    locales: [{ code: 'en', file: 'en.json' }, { code: 'id', file: 'id.json' }],
+  },
+  app: { head: { title: 'Stranos', htmlAttrs: { lang: 'en' }, meta: [/* OG, favicon, theme */] } },
+  vite: {
+    server: { proxy: { '/api': 'http://127.0.0.1:8080', '/auth': 'http://127.0.0.1:8080',
+      '/github': 'http://127.0.0.1:8080', '/webhooks': 'http://127.0.0.1:8080' } },
+  },
+  typescript: { strict: true, typeCheck: false }, // typecheck dijalankan terpisah di CI
+  // Import map entry Nuxt berupa inline script dan diblokir CSP `script-src 'self'`.
+  experimental: { payloadExtraction: false, entryImportMap: false },
 })
 ```
 
-`app.config.ts`:
+`app/app.config.ts`:
 
 ```ts
 export default defineAppConfig({
@@ -50,44 +68,46 @@ export default defineAppConfig({
 })
 ```
 
-`assets/css/main.css` memetakan token `11_UI_DESIGN.md` §2 ke variabel Tailwind/Nuxt UI dan memaksa latar `#000`.
+`app/assets/css/main.css` memetakan token `11_UI_DESIGN.md` §2 ke variabel Tailwind/Nuxt UI dan memaksa latar `#000`. Di dark mode `--ui-text-inverted` di-override ke putih karena warna primer Stranos lebih gelap dari shade default Nuxt UI.
 
 ## 3. Struktur direktori
 
 ```
 web/
-├── nuxt.config.ts  app.config.ts  package.json  tsconfig.json
-├── app.vue
-├── assets/css/main.css
-├── layouts/
-│   ├── default.vue        # top bar + slot
-│   └── auth.vue           # untuk /login
-├── middleware/
-│   └── auth.global.ts     # redirect ke /login bila belum ada sesi
-├── pages/
-│   ├── index.vue                              # Projects
-│   ├── login.vue
-│   ├── setup.vue
-│   ├── projects/new.vue
-│   ├── projects/[id]/index.vue                # Overview
-│   ├── projects/[id]/deployments.vue
-│   ├── projects/[id]/settings.vue
-│   └── deployments/[rid].vue
-├── components/
-│   ├── app/ (TopBar, UserMenu, MobileMenu)
-│   ├── project/ (ProjectCard, ProductionCard, ConfigureForm, EnvEditor)
-│   ├── repo/ (RepoList, RepoRow)
-│   ├── release/ (ReleaseTable, ReleaseCard, ReleaseActions, DeployTimeline, LogPanel)
-│   └── ui/ (StatusBadge, EnvBadge, FrameworkBadge, RelativeTime, EmptyState, ErrorState, ConfirmDialog, CopyButton)
-├── composables/
-│   ├── useApi.ts          # $fetch + CSRF + error normalisasi
-│   ├── useSession.ts      # user, csrf, login state
-│   ├── useProjects.ts  useReleases.ts  useRepos.ts
-│   ├── useSSE.ts          # EventSource + reconnect + fallback polling
-│   └── useFormat.ts       # waktu relatif, ukuran, durasi
-├── types/api.ts
+├── nuxt.config.ts  package.json  tsconfig.json
+├── app/
+│   ├── app.vue  app.config.ts
+│   ├── assets/css/main.css
+│   ├── layouts/
+│   │   ├── default.vue        # top bar + slot
+│   │   └── auth.vue           # untuk /login
+│   ├── middleware/
+│   │   └── auth.global.ts     # redirect ke /login bila belum ada sesi
+│   ├── pages/
+│   │   ├── index.vue                              # Projects
+│   │   ├── login.vue
+│   │   ├── setup.vue
+│   │   ├── projects/new.vue
+│   │   ├── projects/[id]/index.vue                # Overview
+│   │   ├── projects/[id]/deployments.vue
+│   │   ├── projects/[id]/settings.vue
+│   │   └── deployments/[rid].vue
+│   ├── components/
+│   │   ├── app/ (TopBar)
+│   │   ├── project/ (ProjectCard, ProjectTabs, EnvEditor)
+│   │   ├── release/ (ReleaseTable, ReleaseActions, DeployTimeline, LogPanel)
+│   │   └── ui/ (StatusBadge, RelativeTime, EmptyState, ConfirmDialog, CopyButton)
+│   ├── composables/
+│   │   ├── useApi.ts          # $fetch + CSRF + error normalisasi
+│   │   ├── useSession.ts      # user, csrf, login state
+│   │   ├── useProjects.ts  useReleases.ts  useRepos.ts
+│   │   ├── useSSE.ts          # EventSource + reconnect + fallback polling
+│   │   └── useFormat.ts       # waktu relatif, ukuran, durasi (+ Vitest)
+│   └── types/api.ts
 ├── i18n/locales/en.json  id.json
-└── tests/ (Vitest)
+├── public/logo.svg logo-mark.svg logo-icon.svg logo-light.svg avatar.png og-image.png
+├── scripts/externalize-inline.mjs   # inline script → file untuk CSP ketat
+└── vitest.config.ts
 ```
 
 ## 4. Rute
@@ -170,23 +190,28 @@ export function useSSE<T = unknown>(url: MaybeRefOrGetter<string | null>, handle
 ## 9. Performa
 
 - Rute dipecah otomatis; `LogPanel` dan `EnvEditor` di-lazy-load (`defineAsyncComponent`).
-- Target bundle awal < 250 KB gzip; font disubset (latin) dan `font-display: swap`.
+- Target bundle awal < 300 KB gzip (saat ini ~268 KB); font disubset latin (5 file, 108 KB) dan `font-display: swap`.
 - Hindari library besar (tanpa moment/lodash penuh).
 - Cache daftar di `useState` dengan invalidasi lewat SSE.
 
 ## 10. Build dan embed
 
 ```
-cd web && npm ci --no-audit --no-fund && npm run generate   # → .output/public
+cd web && npm ci && npm run generate   # → .output/public (script ikut externalize inline JS)
 rm -rf ../internal/httpapi/webui/dist && cp -r .output/public ../internal/httpapi/webui/dist
 cd .. && go build -trimpath -ldflags "-s -w" -o bin/stranos ./cmd/stranos
 ```
+
+`scripts/externalize-inline.mjs` memindahkan semua inline script hasil generate (termasuk
+`/login/index.html`) ke file `_nuxt/inline-*.js` agar `script-src 'self'` tetap ketat.
+Satu-satunya pengecualian adalah script cleanup warna Nuxt UI; hash-nya
+(`sha256-tYCc...`) diizinkan eksplisit di CSP Go dan Caddy.
 
 Penyajian di Go:
 - `GET /assets/*` dan `/_nuxt/*`: `Cache-Control: public, max-age=31536000, immutable`.
 - `index.html` dan `200.html`/`404.html` bawaan generate: `Cache-Control: no-cache`.
 - Rute selain `/api`, `/auth`, `/github`, `/webhooks`, `/healthz`, `/readyz`, `/internal`: fallback ke `index.html` (status 200).
-- Header keamanan dasar ditambahkan Caddy (lihat `08` §5.1); CSP `script-src 'self'` mengharuskan tidak ada inline script (Nuxt generate dikonfigurasi agar tidak menyisipkan; bila perlu pakai nonce/hash).
+- Header keamanan dasar ditambahkan Caddy (lihat `08` §5.1). CSP `script-src 'self'` + satu hash Nuxt UI; semua script lain dieksternalisasi saat build. `experimental.entryImportMap=false` menghindari inline `<script type="importmap">` yang akan diblokir CSP.
 
 ## 11. Pengembangan lokal
 
@@ -199,6 +224,7 @@ Login GitHub saat dev memakai GitHub App terpisah (callback `http://localhost:30
 
 ## 12. Testing frontend
 
-- Vitest + Vue Test Utils untuk composables (`useApi`, `useSSE`, `useFormat`) dan komponen (`StatusBadge`, `DeployTimeline`, `EnvEditor`).
-- Playwright (E2E, M8) dengan GitHub dan agent palsu: login → import → deploy → promote.
+- Vitest untuk composables (`useFormat` dan berikutnya); jalankan `npm run test:unit`.
+- Playwright E2E (`e2e/`) memakai fixture `/api/v1/**` yang di-mock, server Go nyata untuk hosting SPA, dan Chromium sistem (lokal) atau bundel Playwright (CI). Cakupan: flow, QA responsif 360/768/1280, dan axe.
+- `make test-e2e` menjalankan suite E2E; CI menjalankan MariaDB, unit test, dan job E2E terpisah.
 - Lint: ESLint (`@nuxt/eslint`) dan `nuxi typecheck` wajib hijau di CI.

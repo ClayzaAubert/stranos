@@ -92,10 +92,6 @@ jobs:
     env:
       API_URL: ${{ inputs.api_url }}
       PROJECT_ID: ${{ inputs.project_id }}
-      FRAMEWORK: ${{ inputs.framework }}
-      INSTALL_COMMAND: ${{ inputs.install_command }}
-      BUILD_COMMAND: ${{ inputs.build_command }}
-      OUTPUT_DIR: ${{ inputs.output_dir }}
     steps:
       - uses: actions/checkout@v4
 
@@ -134,26 +130,18 @@ jobs:
         if: inputs.framework == 'go'
         with: { go-version-file: go.mod }
 
-      - name: Fetch scripts
-        run: |
-          wf="$GITHUB_WORKFLOW_REF"; ref="${wf##*@}"; repo="${wf%%/.github/workflows/*}"
-          git init -q .stranos
-          git -C .stranos remote add origin "https://github.com/$repo"
-          git -C .stranos fetch -q --depth 1 origin "$ref"
-          git -C .stranos checkout -q FETCH_HEAD
-
       - name: Build
         run: |
           source "$RUNNER_TEMP/stranos.sh"
           event build "Install dependencies and build"
-          bash ".stranos/scripts/build-${FRAMEWORK}.sh" 2>&1 | tee build.log \
-            || { fail build "Build gagal"; exit 1; }
+          ./.stranos-build.sh 2>&1 | tee build.log || { fail build "Build gagal"; exit 1; }
+        # skrip build per framework disediakan di repo stranos-workflows (scripts/build-<framework>.sh)
 
       - name: Package
         run: |
           source "$RUNNER_TEMP/stranos.sh"
           event upload "Packaging artifact"
-          bash ".stranos/scripts/package-${FRAMEWORK}.sh"
+          # scripts/package-<framework>.sh menyusun folder out/ dan menulis out/manifest.json
           tar -C out -czf artifact.tar.gz .
 
       - name: Upload
@@ -173,7 +161,7 @@ jobs:
 
 Catatan implementasi:
 - Log build dikirim berkala ke `/ci/builds/{id}/logs` (loop kecil yang membaca `build.log`, batch ≤ 1000 baris).
-- Skrip `build-*.sh` dan `package-*.sh` hidup di repo workflow (bukan di repo user). Workflow mem-parse `GITHUB_WORKFLOW_REF` menjadi `owner/repo@ref`, lalu `git fetch --depth 1` ref tersebut ke `.stranos/` dan menjalankannya dari sana. Ini memastikan skrip selalu cocok dengan workflow yang dipanggil. Skrip menerima `INSTALL_COMMAND`, `BUILD_COMMAND`, dan `OUTPUT_DIR` dari input workflow; nilai kosong memakai default per framework.
+- Skrip `build-*.sh` dan `package-*.sh` hidup di repo workflow (bukan di repo user) dan di-checkout sebagai aksi terpisah atau disematkan lewat `actions/checkout` ke path `.stranos/`.
 - Pin ke tag (`@v1`) yang diperbarui hati-hati. Perubahan non-kompatibel memakai tag mayor baru dan `WORKFLOW_ALLOWED_REFS` diperbarui.
 - Workflow tidak pernah membaca secret repo; satu-satunya kredensial adalah OIDC.
 

@@ -190,7 +190,15 @@
     "refresh": "Jalankan ulang",
     "adminOnly": "Hanya admin yang dapat melihat pemeriksaan setup.",
     "ok": "OK",
-    "failed": "Perlu perhatian"
+    "failed": "Perlu perhatian",
+    "checks": {
+      "dns_dashboard": "DNS dashboard",
+      "dns_apps_wildcard": "DNS wildcard apps",
+      "tls": "Sertifikat TLS",
+      "github_app": "GitHub App",
+      "db": "Database",
+      "agent": "Socket agent"
+    }
   },
   "new": {
     "title": "Impor repositori",

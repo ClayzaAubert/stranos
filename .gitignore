@@ -1,12 +1,36 @@
+# Go
 /bin/
-/tmp/
 *.test
 *.out
+coverage.*
+vendor/
+
+# Node / Nuxt
 node_modules/
 web/.nuxt/
 web/.output/
+web/dist/
+.pnpm-store/
+*.log
+
+# Embed hasil build web
+internal/httpapi/webui/dist/*
+!internal/httpapi/webui/dist/.gitkeep
+
+# Secrets dan konfigurasi lokal
 .env
-.DS_Store
+.env.*
+!.env.example
+*.pem
+stranos.env
+
+# Artefak rilis dan E2E
 /dist/
-/internal/httpapi/webui/dist/*
-!/internal/httpapi/webui/dist/README
+e2e/qa-output/
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+tmp/

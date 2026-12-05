@@ -22,30 +22,30 @@ Perkiraan RAM idle: stranos + agent < 100 MB, MariaDB (dituning) 100-150 MB, Cad
 
 ## 3. `install.sh`
 
-Dijalankan sebagai root: `curl -fsSL https://raw.githubusercontent.com/stranos/stranos/<tag>/deploy/install.sh | sudo STRANOS_REF=<tag> bash -s -- [flags]` (atau unduh, periksa, jalankan dari checkout). Saat dipipe, skrip mengunduh file `deploy/` yang dibutuhkan dari tag yang sama. Skrip bersifat **idempoten**: nilai domain, secret, dan kredensial yang sudah ada di `/etc/stranos/stranos.env` dipakai ulang bila flag tidak diberikan.
+Dijalankan sebagai root: `curl -fsSL https://.../install.sh | sudo bash` (atau unduh, periksa, jalankan). Skrip bersifat **idempoten** (aman dijalankan ulang) dan menampilkan ringkasan di akhir.
 
 Langkah:
 
-1. **Pemeriksaan**: root, OS didukung, arsitektur, RAM ≥ 1 GB, port 80/443 tidak dipakai proses selain Caddy.
+1. **Pemeriksaan**: root, OS didukung, arsitektur, RAM ≥ 1 GB, port 80/443 kosong atau milik Caddy.
 2. **Input** (interaktif atau flag/env): `DASHBOARD_DOMAIN`, `APPS_DOMAIN`, `ACME_EMAIL`, `DNS_PROVIDER`, `DNS_API_TOKEN`, login GitHub admin, `WORKFLOW_REPO`.
-3. **Pemeriksaan DNS**: resolusi dashboard dan wildcard cocok dengan IP publik. Token DNS dipakai Caddy saat penerbitan sertifikat pertama; kegagalan terlihat di log Caddy. Bila resolusi gagal: cetak instruksi dan berhenti (opsi `--skip-dns-check`).
-4. **Paket**: `apt install mariadb-server curl jq openssl ca-certificates ufw nftables`.
+3. **Pemeriksaan DNS**: resolusi dashboard dan wildcard cocok dengan IP publik; tes token DNS (buat/hapus TXT percobaan). Bila gagal: cetak instruksi dan berhenti (opsi `--skip-dns-check`).
+4. **Paket**: `apt install mariadb-server curl jq ufw` (dan dependensi build xcaddy bila perlu).
 5. **User dan grup**: `stranos`; direktori `/etc/stranos`, `/var/lib/stranos`, `/srv/apps`, `/etc/stranos/env`, `/etc/caddy/apps.d`, `/opt/stranos`, `/var/backups/stranos` dengan izin sesuai `08` §4.
-6. **MariaDB**: terapkan `99-stranos.cnf` (`04` §7), restart, buat database `stranos` dan user `stranos` dengan password acak, izin hanya pada database itu. Password disimpan di env dan dipakai ulang saat install diulang.
-7. **Caddy**: unduh build resmi dengan modul DNS dari `caddyserver.com/api/download`; bila gagal, pakai binary yang sudah ada atau bangun dengan `deploy/build-caddy.sh`. Tulis `Caddyfile` dari template dan unit systemd Caddy yang membaca `/etc/stranos/stranos.env`.
+6. **MariaDB**: terapkan `99-stranos.cnf` (`04` §7), restart, buat database `stranos` dan user `stranos` dengan password acak, izin hanya pada database itu.
+7. **Caddy**: pasang build dengan plugin DNS (unduh dari rilis Stranos atau `xcaddy`), tulis `Caddyfile` dari template, unit systemd Caddy.
 8. **Binary**: unduh `stranos` dan `stranos-agent` untuk arsitektur server dari rilis, **verifikasi SHA-256**, pasang di `/usr/local/bin`.
 9. **Rahasia**: buat `SESSION_SECRET` dan `ENCRYPTION_KEY` (32 byte acak, base64); tulis `/etc/stranos/stranos.env` (`0640 root:stranos`).
 10. **Firewall**: `ufw` 22/80/443; nftables untuk pemblokiran app (`10` §3.5).
 11. **Layanan**: pasang unit `stranos`, `stranos-agent`, timer backup; `enable --now`.
-12. **GitHub App**: installer meminta `GITHUB_APP_ID`, slug, client ID/secret, webhook secret, dan file private key (flag atau prompt). Manifest flow belum tersedia (ADR-017); `/setup` hanya memverifikasi status.
+12. **GitHub App**: bila belum ada kredensial, cetak URL `https://DASHBOARD_DOMAIN/setup` untuk manifest flow (atau minta ID/secret/pem manual).
 13. **Ringkasan**: URL dashboard, lokasi berkas, cara melihat log, langkah berikutnya.
 
-Opsi: `--yes` (non-interaktif), `--skip-dns-check`, `--version vX.Y.Z`, `--no-ufw`, `--arch`, `--dashboard-domain`, `--apps-domain`, `--acme-email`, `--dns-provider`, `--dns-api-token`, `--workflow-repo`, `--admin-login`, dan flag kredensial GitHub App. Env `STRANOS_REF` memilih tag sumber file `deploy/` saat dipipe.
+Opsi: `--yes` (non-interaktif), `--skip-dns-check`, `--version vX.Y.Z`, `--no-ufw`, `--arch`.
 
 ## 4. Setelah instalasi
 
 1. Buka `https://DASHBOARD_DOMAIN/setup` (admin, login GitHub) dan selesaikan checklist: DNS, TLS, GitHub App, DB, agent.
-2. Buat GitHub App secara manual (lihat `06`), isi kredensialnya saat install, lalu klik **Install** pada akun/repo. Manifest flow belum tersedia (ADR-017).
+2. Buat atau hubungkan GitHub App (manifest flow), lalu klik **Install** pada akun/repo.
 3. Coba New Project dengan repo contoh (Next.js minimal) dan pastikan URL hidup.
 
 ## 5. Struktur layanan

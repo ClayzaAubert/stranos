@@ -6,7 +6,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 WEB_DIR := web
 DIST := internal/httpapi/webui/dist
 
-.PHONY: dev test lint build migrate release web-build tidy clean
+.PHONY: dev test test-e2e lint build migrate release web-build tidy clean
 
 dev:
 	@trap 'kill 0' EXIT INT TERM; \
@@ -15,6 +15,10 @@ dev:
 
 test:
 	$(GO) test ./... -race -count=1
+	cd $(WEB_DIR) && npm run test:unit
+
+test-e2e:
+	cd e2e && npm ci --no-audit --no-fund && npx playwright test
 
 lint:
 	$(GOLANGCI_LINT) run ./...

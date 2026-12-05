@@ -11,6 +11,21 @@ permissions:
 jobs:
   go:
     runs-on: ubuntu-24.04
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: stranos_test
+        ports:
+          - "3306:3306"
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      TEST_DB_DSN: "root:root@tcp(127.0.0.1:3306)/stranos_test?parseTime=true&loc=UTC&charset=utf8mb4"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -43,4 +58,71 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run test:unit
       - run: npm run generate
+
+  e2e:
+    runs-on: ubuntu-24.04
+    needs: [web]
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: stranos_e2e
+        ports:
+          - "3306:3306"
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.0"
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            e2e/package-lock.json
+      - name: Build dashboard and binaries
+        run: make build
+      - name: Start server
+        env:
+          STRANOS_ENV: development
+          LISTEN_ADDR: 127.0.0.1:38123
+          DASHBOARD_DOMAIN: dash.example.com
+          APPS_DOMAIN: apps.example.com
+          SESSION_SECRET: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+          ENCRYPTION_KEY: "ZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTA="
+          DEV_FAKE_LOGIN: "true"
+          DB_DSN: "root:root@tcp(127.0.0.1:3306)/stranos_e2e?parseTime=true&loc=UTC&charset=utf8mb4"
+          AGENT_SOCKET: /tmp/stranos-agent.sock
+        run: |
+          ./bin/stranos serve > /tmp/stranos-e2e.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:38123/healthz >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/stranos-e2e.log
+          exit 1
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - name: Run E2E
+        run: npx playwright test
+        working-directory: e2e
+      - name: Server log on failure
+        if: failure()
+        run: cat /tmp/stranos-e2e.log
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: e2e/qa-output
+          retention-days: 7

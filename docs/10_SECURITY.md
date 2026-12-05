@@ -68,7 +68,7 @@ Stranos menjalankan kode pihak lain di server milik sendiri. Ini adalah risiko u
 
 ### 3.5 Jaringan
 - Firewall hanya membuka 22/80/443.
-- Blokir akses app ke endpoint metadata cloud (`169.254.169.254`) dengan nftables per user (`meta skuid`), serta ke port control plane `8080` dan Caddy admin `2019`:
+- Blokir akses app ke endpoint metadata cloud (`169.254.169.254`) dengan nftables per user (`meta skuid`), serta ke port control plane `8080`:
 
 ```
 table inet stranos {
@@ -76,7 +76,6 @@ table inet stranos {
     type filter hook output priority 0; policy accept;
     meta skuid >= 60000 ip daddr 169.254.169.254 drop
     meta skuid >= 60000 ip daddr 127.0.0.1 tcp dport 8080 drop
-    meta skuid >= 60000 ip daddr 127.0.0.1 tcp dport 2019 drop
   }
 }
 ```

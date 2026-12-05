@@ -37,7 +37,7 @@ internal/             auth github oidc projects releases pipeline detect store e
 web/                  Nuxt app
 workflows/            sumber reusable workflow (dipublish ke repo publik stranos-workflows)
 deploy/               Caddyfile, unit systemd, install.sh, tuning MariaDB
-docs/                 dokumentasi bernomor
+docs/                 dokumentasi bernomor (01-17)
 ```
 
 ## Perintah

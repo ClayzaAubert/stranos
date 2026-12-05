@@ -74,8 +74,6 @@ Format: **Konteks → Keputusan → Konsekuensi**. Tambah ADR baru di bagian baw
 - **Keputusan**: Token acak 32 byte; DB menyimpan SHA-256; token GitHub user terenkripsi AES-GCM.
 - **Konsekuensi**: Kebocoran DB tidak langsung membocorkan sesi; revokasi mudah (hapus baris).
 
-<!-- Tambah ADR baru di bawah ini -->
-
 ## ADR-015: npm untuk dashboard
 - **Konteks**: Repo hanya memakai satu package manager untuk dashboard; pnpm menambah dependensi global dan langkah CI.
 - **Keputusan**: Dashboard memakai `npm` dengan `package-lock.json`; CI dan rilis memakai `npm ci`.
@@ -118,3 +116,25 @@ Format: **Konteks → Keputusan → Konsekuensi**. Tambah ADR baru di bagian baw
 - **Konteks**: `13` menandai `PUBLIC_IP`, kredensial GitHub App, dan `WORKFLOW_REPO` wajib, tetapi pengembangan lokal dan uji UI tidak selalu memilikinya.
 - **Keputusan**: Field tersebut wajib hanya saat `STRANOS_ENV=production`; mode development tetap memvalidasi domain terpisah, secret, database, dan allowlist (atau `DEV_FAKE_LOGIN`).
 - **Konsekuensi**: Server produksi tetap menolak start tanpa kredensial lengkap, sedangkan pengembangan tidak memerlukan GitHub App. Tidak ada jalur produksi yang melemah.
+
+## ADR-024: Nuxt 4 dengan struktur `app/`
+- **Konteks**: Dashboard masih Nuxt 3; pemilik meminta Nuxt 4 dan toolchain terbaru.
+- **Keputusan**: Migrasi ke Nuxt 4 (`nuxt@4.x`, `app/` srcDir, `vue-router` 5). Komponen, halaman, layout, composable, dan CSS dipindah ke `app/`; `i18n/` dan `public/` tetap di root.
+- **Konsekuensi**: Mengikuti struktur resmi Nuxt 4 dan `tsconfig` references baru; modul pihak ketiga harus kompatibel (Nuxt UI 3, i18n 10, fonts 1). Typecheck dijalankan terpisah (`nuxt typecheck`) agar build lebih cepat.
+
+## ADR-025: Ikon dan font dibundel lokal untuk CSP ketat
+- **Konteks**: Dashboard SPA di-embed di binary; tidak ada server Nitro yang bisa melayani Iconify API atau font. CSP `script-src 'self'` (ADR-016) memblokir inline script, termasuk import map entry Nuxt.
+- **Keputusan**: `icon.mode: 'svg'`, `provider: 'none'`, `clientBundle` memindai `app/**` dan runtime Nuxt UI. `experimental.entryImportMap: false`. `scripts/externalize-inline.mjs` memindahkan inline script hasil generate (termasuk `/login`) ke file. Satu inline script cleanup Nuxt UI diizinkan lewat hash eksplisit di CSP Go + Caddy.
+- **Konsekuensi**: Tidak ada request runtime ke CDN ikon/font; CSP tetap ketat. Hash harus disinkronkan bila Nuxt UI mengganti script cleanup; E2E akan menangkap error CSP.
+
+## ADR-026: IBM Plex Sans/Mono, subset latin
+- **Konteks**: Font harus self-host, enak dibaca di UI padat, dan tidak membengkakkan binary.
+- **Keputusan**: `@nuxt/fonts` mengambil IBM Plex Sans (400/500/600) dan IBM Plex Mono (400/500), hanya subset `latin`.
+- **Konsekuensi**: Lima file WOFF2 (~108 KB) di-embed; tidak ada layout shift besar karena fallback disesuaikan otomatis oleh `@nuxt/fonts`.
+
+## ADR-027: Integrasi MariaDB dan E2E Playwright di CI
+- **Konteks**: Test store dan otorisasi membutuhkan MariaDB nyata; E2E butuh server Go nyata untuk menyajikan SPA.
+- **Keputusan**: `TEST_DB_DSN` mengaktifkan test integrasi (skip bila kosong). CI menyediakan service MariaDB untuk job Go dan E2E. Playwright mem-mock `/api/v1/**` tetapi memakai server Go dan Chromium nyata; lokal memakai Chromium sistem, CI memakai bundel Playwright.
+- **Konsekuensi**: Test default tetap jalan tanpa DB; CI menangkap regresi SQL/otorisasi dan UI. E2E tidak membutuhkan GitHub App/kredensial.
+
+<!-- Tambah ADR baru di bawah ini -->

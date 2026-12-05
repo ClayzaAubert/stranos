@@ -1,20 +1,33 @@
-# Security policy
+# Kebijakan Keamanan
 
-## Supported versions
+Stranos menjalankan kode pihak lain di server, jadi laporan keamanan sangat kami hargai.
 
-Security fixes are applied to the latest release on the `main` branch.
+## Melaporkan kerentanan
 
-## Reporting a vulnerability
+**Jangan membuka issue publik** untuk masalah keamanan.
 
-Do not open a public issue. Email the maintainer listed in the repository
-profile, or use GitHub's private vulnerability reporting for this repository.
+Gunakan **Private vulnerability reporting** GitHub:
+https://github.com/ClayzaAubert/stranos/security/advisories/new
 
-Include the affected version, a description, and reproduction steps. We aim to
-acknowledge reports within 72 hours and publish a fixed release as soon as
-possible.
+Sertakan: deskripsi, langkah reproduksi, versi/commit, dampak, dan saran perbaikan bila ada.
 
-## Scope
+## Yang kami upayakan
 
-Stranos runs third-party code. Reports about sandbox escapes, OIDC or webhook
-authentication bypasses, path traversal in artifact extraction, cross-project
-data access, and secret disclosure are especially relevant.
+- Konfirmasi laporan dalam 3 hari kerja.
+- Kabar perkembangan minimal tiap 7 hari.
+- Perbaikan dan advisory publik setelah patch tersedia; pelapor dicantumkan bila berkenan.
+
+## Cakupan prioritas
+
+- Bypass verifikasi OIDC atau upload ke project orang lain
+- Path traversal/symlink pada ekstraksi artefak
+- Eskalasi hak lewat `stranos-agent`
+- Lolos dari isolasi app (systemd sandbox) atau akses ke MariaDB/control plane dari app
+- Pencurian sesi, CSRF, XSS pada dashboard
+- Kebocoran secret (env var, token, private key)
+
+Model ancaman lengkap: [docs/10_SECURITY.md](docs/10_SECURITY.md).
+
+## Versi yang didukung
+
+Proyek masih pre-alpha; hanya cabang `main` yang menerima perbaikan keamanan.

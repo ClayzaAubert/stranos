@@ -124,7 +124,7 @@ Dengan release read-only, app yang disusupi tidak dapat mengubah kodenya sendiri
         X-Content-Type-Options "nosniff"
         X-Frame-Options "DENY"
         Referrer-Policy "strict-origin-when-cross-origin"
-        Content-Security-Policy "default-src 'self'; img-src 'self' https://avatars.githubusercontent.com data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'"
+        Content-Security-Policy "default-src 'self'; img-src 'self' https://avatars.githubusercontent.com data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-tYCcUbFfjZ9QESuTWESGWrFg2SmiEdyD2MYUfRWUgK0='; connect-src 'self'; frame-ancestors 'none'"
     }
     @upload path /api/v1/ci/builds/*/artifact
     request_body @upload {
@@ -217,16 +217,13 @@ Aturan implementasi:
 [Service]
 ExecStart=/usr/local/bin/stranos-agent
 User=root
-Group=stranos
-EnvironmentFile=/etc/stranos/stranos.env
-EnvironmentFile=-/etc/stranos/agent.env
 RuntimeDirectory=stranos
 RuntimeDirectoryMode=0750
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 NoNewPrivileges=true
-ReadWritePaths=/srv/apps /etc/stranos/env /etc/caddy/apps.d /etc/systemd/system /opt/stranos /run/stranos /var/lib/stranos/staging /etc/passwd /etc/group /etc/shadow /etc/gshadow -/etc/subuid -/etc/subgid -/etc/.pwd.lock
+ReadWritePaths=/srv/apps /etc/stranos/env /etc/caddy/apps.d /etc/systemd/system /opt/stranos /run/stranos
 CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE CAP_SETUID CAP_SETGID CAP_KILL
 Restart=on-failure
 ```

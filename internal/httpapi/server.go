@@ -329,9 +329,12 @@ func (s *Server) serveUI(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// The only allowed inline script is Nuxt UI's post-hydration cleanup of the
+	// pre-hydration color style. Keep the hash in sync with @nuxt/ui's colors plugin.
 	w.Header().Set("Content-Security-Policy",
 		"default-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com; "+
-			"style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'")
+			"style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-tYCcUbFfjZ9QESuTWESGWrFg2SmiEdyD2MYUfRWUgK0='; "+
+			"connect-src 'self'; frame-ancestors 'none'")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(index)
 }

@@ -1,0 +1,14 @@
+{
+  "name": "stranos-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:qa": "playwright test tests/qa.spec.ts"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "@playwright/test": "1.56.1",
+    "axe-core": "^4.10.3"
+  }
+}

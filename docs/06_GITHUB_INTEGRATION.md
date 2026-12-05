@@ -127,7 +127,7 @@ Klaim penting pada token:
 | `ref` | `refs/heads/main` | Harus = `refs/heads/<production_branch>` |
 | `sha` | `a1b2...` | Harus sama dengan `sha` di body |
 | `run_id`, `run_attempt` | | Harus sama dengan body |
-| `job_workflow_ref` | `OWNER/stranos-workflows/.github/workflows/build.yml@refs/tags/v1` | **Wajib** diawali `WORKFLOW_REPO/.github/workflows/WORKFLOW_FILE@` dan ref cocok `WORKFLOW_ALLOWED_REFS` |
+| `job_workflow_ref` | `ClayzaAubert/stranos-workflows/.github/workflows/build.yml@refs/tags/v1` | **Wajib** diawali `WORKFLOW_REPO/.github/workflows/WORKFLOW_FILE@` dan ref cocok `WORKFLOW_ALLOWED_REFS` |
 | `event_name` | `push`, `workflow_dispatch` | Hanya dua ini |
 
 Pseudo-kode (Go):
@@ -163,9 +163,9 @@ Mengapa `job_workflow_ref` penting: tanpa itu, siapa pun yang memiliki repo terd
 - Balas `202` segera, proses di goroutine dengan antrean terbatas.
 - Tabel perilaku event ada di `05_API.md` §9.
 
-## 8. Manifest flow (ditunda)
+## 8. Opsi: manifest flow (setup satu klik untuk admin)
 
-Rencana awal: `/setup` mengirim *manifest* ke `https://github.com/settings/apps/new?state=...`, menukar `code` lewat `POST /app-manifests/{code}/conversions`, lalu menyimpan `id`, `client_id`, `client_secret`, `webhook_secret`, dan `pem`. Implementasi saat ini **belum** menyediakan endpoint tersebut (ADR-017): kredensial GitHub App diisi saat `install.sh` atau lewat env, dan `/setup` hanya memverifikasi status. Manifest flow dapat ditambahkan sebagai opsi setelah instalasi dasar stabil.
+Halaman `/setup` (hanya tersedia saat belum ada GitHub App terkonfigurasi) mengirim *manifest* ke `https://github.com/settings/apps/new?state=...`. GitHub membuat App dengan izin dan URL yang sudah benar, lalu mengalihkan dengan `code`; Stranos menukarnya lewat `POST /app-manifests/{code}/conversions` untuk mendapat `id`, `client_id`, `client_secret`, `webhook_secret`, `pem`, dan menyimpannya ke `/etc/stranos/`. Ini menghilangkan kesalahan konfigurasi manual. Dikerjakan di M2 sebagai nilai tambah.
 
 ## 9. Batasan dan perilaku GitHub yang perlu diketahui
 

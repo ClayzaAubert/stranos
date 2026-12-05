@@ -59,7 +59,7 @@ Semua konfigurasi dari environment variable, biasanya dimuat dari `/etc/stranos/
 | `GITHUB_PRIVATE_KEY_PATH` | Ya | `/etc/stranos/github-app.pem` | |
 | `GITHUB_WEBHOOK_SECRET` | Ya | | |
 | `OIDC_AUDIENCE` | Ya | `https://$DASHBOARD_DOMAIN` | Audience token OIDC |
-| `WORKFLOW_REPO` | Ya | | Mis. `stranos-org/stranos-workflows` |
+| `WORKFLOW_REPO` | Ya | | Mis. `ClayzaAubert/stranos-workflows` |
 | `WORKFLOW_FILE` | Tidak | `build.yml` | |
 | `WORKFLOW_VERSION` | Tidak | `v1` | Ref yang ditulis ke workflow user |
 | `WORKFLOW_ALLOWED_REFS` | Tidak | `^refs/tags/v1(\.[0-9]+){0,2}$` | Regex ref `job_workflow_ref` yang diterima |
@@ -118,7 +118,7 @@ GITHUB_CLIENT_SECRET=xxxxxxxx
 GITHUB_PRIVATE_KEY_PATH=/etc/stranos/github-app.pem
 GITHUB_WEBHOOK_SECRET=xxxxxxxx
 OIDC_AUDIENCE=https://dash.contohmu.com
-WORKFLOW_REPO=stranos-org/stranos-workflows
+WORKFLOW_REPO=ClayzaAubert/stranos-workflows
 ```
 
 ## 8. Validasi saat start (ringkas)

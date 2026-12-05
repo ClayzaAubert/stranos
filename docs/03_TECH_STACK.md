@@ -13,9 +13,9 @@
 | GitHub | `google/go-github` + klien tipis sendiri untuk App auth | Tipe lengkap |
 | Systemd | `coreos/go-systemd/v22/dbus` (fallback exec `systemctl`) | Kontrol unit tanpa shell |
 | Log | `log/slog` JSON | Bawaan |
-| Frontend | **Nuxt 3/4, mode SPA (`ssr: false`)** + TypeScript | Pilihan pemilik; dibuild statis lalu di-embed |
+| Frontend | **Nuxt 4, mode SPA (`ssr: false`)** + TypeScript | Pilihan pemilik; dibuild statis lalu di-embed |
 | UI kit | **Nuxt UI** + Tailwind | Komponen siap, tema dark mudah |
-| Font | Geist Sans/Mono via `@nuxt/fonts` | Mirip Vercel |
+| Font | IBM Plex Sans/Mono via `@nuxt/fonts` | Self-host, terbaca untuk UI padat |
 | Realtime | Server-Sent Events | Satu arah, sederhana, lewat Caddy tanpa konfigurasi khusus |
 | Reverse proxy | **Caddy** (build dengan plugin DNS) | TLS wildcard otomatis |
 | Process manager | **systemd** | Tanpa Docker |
@@ -82,7 +82,7 @@ var distFS embed.FS
 ```
 make dev        # air + nuxt dev
 make test       # go test ./... -race -count=1
-make lint       # golangci-lint run; (cd web && npm run lint && npm run typecheck)
+make lint       # golangci-lint run; (cd web && pnpm lint && pnpm typecheck)
 make build      # web build + go build -trimpath -ldflags "-s -w" ke ./bin
 make migrate    # goose up (DB_DSN dari env)
 make release    # build linux amd64+arm64, checksum SHA256
@@ -107,11 +107,11 @@ make release    # build linux amd64+arm64, checksum SHA256
 
 | Tingkat | Cakupan | Alat |
 |---|---|---|
-| Unit | detect, slug, state machine, crypto, unit-file generator, archive, OIDC, branch/render workflow, snippet Caddy | `go test` tabel-driven |
-| Integrasi | store + MariaDB nyata, API end-to-end dengan GitHub palsu | belum diotomasi; dijalankan manual dengan MariaDB lokal |
-| Kontrak | Respons API sesuai `05_API.md` | belum ada snapshot JSON |
+| Unit | detect, slug, state machine, crypto, unit-file generator, archive, OIDC | `go test` tabel-driven |
+| Integrasi | store + MariaDB nyata, API end-to-end dengan GitHub palsu | `testcontainers` atau MariaDB lokal di CI |
+| Kontrak | Respons API sesuai `05_API.md` | tes snapshot JSON |
 | Agent | Dijalankan terhadap direktori sementara; systemd/Caddy lewat fake | interface + fake |
-| Frontend | Unit composables, komponen kunci | belum ada Vitest |
+| Frontend | Unit composables (Vitest), komponen kunci | Vitest + Vue Test Utils |
 | E2E (milestone akhir) | Login palsu → deploy contoh Next.js | Playwright + GitHub mock |
 | Manual | Server uji nyata | Checklist `15_ROADMAP.md` |
 
@@ -119,4 +119,4 @@ Kasus OIDC yang wajib diuji: signature salah, `aud` salah, token kedaluwarsa, `r
 
 ## 7. CI repo ini
 
-GitHub Actions (`ci.yml`): `go test -race`, `go build ./...`, `go vet`, `golangci-lint`, lalu lint + typecheck + generate web. `release.yml`: matrix amd64/arm64 dan unggah artefak + checksum saat tag `v*`. Tes integrasi dengan MariaDB belum dijalankan di CI.
+GitHub Actions: lint + test Go (dengan service MariaDB), lint + typecheck + test web, build matrix amd64/arm64, unggah artefak rilis saat tag `v*`.
