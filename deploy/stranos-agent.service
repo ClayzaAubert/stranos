@@ -1,6 +1,6 @@
 [Unit]
 Description=Stranos root agent
-Documentation=https://github.com/stranos/stranos
+Documentation=https://github.com/ClayzaAubert/stranos
 After=network-online.target
 Wants=network-online.target
 Requires=mariadb.service

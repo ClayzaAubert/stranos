@@ -1,6 +1,6 @@
 [Unit]
 Description=Stranos control plane
-Documentation=https://github.com/stranos/stranos
+Documentation=https://github.com/ClayzaAubert/stranos
 After=network-online.target mariadb.service stranos-agent.service
 Wants=network-online.target
 Requires=mariadb.service

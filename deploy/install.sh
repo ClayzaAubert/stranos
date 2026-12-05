@@ -25,7 +25,7 @@
 #   --github-private-key PATH
 set -euo pipefail
 
-BASE_URL="${STRANOS_BASE_URL:-https://github.com/stranos/stranos/releases/download}"
+BASE_URL="${STRANOS_BASE_URL:-https://github.com/ClayzaAubert/stranos/releases/download}"
 YES=0
 SKIP_DNS=0
 NO_UFW=0
@@ -54,7 +54,7 @@ Stranos installer. Idempotent: safe to run again to upgrade or repair.
 
 Usage:
   sudo ./deploy/install.sh [flags]
-  curl -fsSL https://raw.githubusercontent.com/stranos/stranos/v1.2.3/deploy/install.sh \
+  curl -fsSL https://raw.githubusercontent.com/ClayzaAubert/stranos/v1.2.3/deploy/install.sh \
     | sudo STRANOS_REF=v1.2.3 bash -s -- [flags]
 
 Flags:
@@ -132,7 +132,7 @@ elif [ -f "$SCRIPT_DIR/Caddyfile.tmpl" ]; then
 else
   SRC=$(mktemp -d)
   STRANOS_REF="${STRANOS_REF:-${VERSION:-main}}"
-  RAW_BASE="${STRANOS_RAW_BASE:-https://raw.githubusercontent.com/stranos/stranos/$STRANOS_REF}"
+  RAW_BASE="${STRANOS_RAW_BASE:-https://raw.githubusercontent.com/ClayzaAubert/stranos/$STRANOS_REF}"
   log "downloading deployment files from $RAW_BASE"
   for f in deploy/Caddyfile.tmpl deploy/stranos.service deploy/stranos-agent.service \
            deploy/caddy.service deploy/build-caddy.sh deploy/99-stranos.cnf \
