@@ -80,6 +80,10 @@ func splitDots(v string, n int) []string {
 // the browser. Before an app exists the caller proves access with the setup
 // token printed by the installer; afterwards only an admin session is accepted.
 func (s *Server) handleSetupManifest(w http.ResponseWriter, r *http.Request) {
+	// The bootstrap token is cleared in-place after a successful conversion;
+	// serialize setup requests so readers and the writer never race.
+	s.setupMu.Lock()
+	defer s.setupMu.Unlock()
 	configured := s.GH.Configured()
 	state := ""
 	if configured {
@@ -122,6 +126,8 @@ type setupCompleteBody struct {
 // handleSetupComplete exchanges a manifest code for GitHub App credentials,
 // persists them encrypted, and applies them without a restart.
 func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
+	s.setupMu.Lock()
+	defer s.setupMu.Unlock()
 	sw := s.sessionOptional(r)
 	if sw != nil {
 		if sw.User == nil || sw.User.Role != "admin" ||

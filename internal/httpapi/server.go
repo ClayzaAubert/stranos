@@ -45,6 +45,7 @@ type Server struct {
 	limiter *rateLimiter
 	sseMu   sync.Mutex
 	sse     map[string]int
+	setupMu sync.Mutex // serializes the one-time GitHub App bootstrap
 }
 
 // New builds the HTTP server state.
