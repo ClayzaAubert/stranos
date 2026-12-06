@@ -70,7 +70,7 @@ func newAuthzFixture(t *testing.T) *authzFixture {
 	if err != nil {
 		t.Fatalf("auth: %v", err)
 	}
-	srv := New(cfg, st, au, nil, nil, nil, nil, nil,
+	srv := New(cfg, st, au, nil, nil, nil, nil, nil, nil,
 		slog.New(slog.NewTextHandler(io.Discard, nil)), "test")
 
 	now := time.Now().UTC()

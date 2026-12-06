@@ -24,6 +24,7 @@ import (
 	"github.com/stranos/stranos/internal/httpapi/webui"
 	"github.com/stranos/stranos/internal/oidc"
 	"github.com/stranos/stranos/internal/pipeline"
+	"github.com/stranos/stranos/internal/settings"
 	"github.com/stranos/stranos/internal/store"
 )
 
@@ -37,6 +38,7 @@ type Server struct {
 	Pipeline *pipeline.Pipeline
 	Agent    agentclient.Agent
 	Bus      *events.Bus
+	Settings *settings.Service
 	Log      *slog.Logger
 	Version  string
 
@@ -47,10 +49,11 @@ type Server struct {
 
 // New builds the HTTP server state.
 func New(cfg *config.Config, st *store.Store, au *auth.Service, gh *github.Client,
-	ver *oidc.Verifier, pl *pipeline.Pipeline, ag agentclient.Agent, bus *events.Bus, log *slog.Logger, version string) *Server {
+	ver *oidc.Verifier, pl *pipeline.Pipeline, ag agentclient.Agent, bus *events.Bus,
+	sec *settings.Service, log *slog.Logger, version string) *Server {
 	return &Server{
 		Cfg: cfg, Store: st, Auth: au, GH: gh, OIDC: ver, Pipeline: pl, Agent: ag, Bus: bus,
-		Log: log, Version: version, limiter: newRateLimiter(),
+		Settings: sec, Log: log, Version: version, limiter: newRateLimiter(),
 	}
 }
 
@@ -100,6 +103,9 @@ func (s *Server) Handler() http.Handler {
 		r.Get("/dev-login", s.handleDevLogin)
 	})
 	r.Get("/github/installed", s.handleInstalled)
+
+	r.With(s.middlewareRate("setup", 20, time.Minute, ipKey)).Get("/api/v1/setup/github-app", s.handleSetupManifest)
+	r.With(s.middlewareRate("setup", 20, time.Minute, ipKey)).Post("/api/v1/setup/github-app", s.handleSetupComplete)
 
 	r.Post("/webhooks/github", s.handleWebhook)
 

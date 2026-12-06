@@ -40,6 +40,7 @@ Stranos menjalankan kode pihak lain di server milik sendiri. Ini adalah risiko u
 - **Allowlist** `ALLOWED_GITHUB_LOGINS` wajib di produksi (atau `ALLOW_PUBLIC_SIGNUP=true` secara sadar).
 - Header keamanan pada dashboard (lihat Caddyfile `08` §5.1): HSTS, CSP ketat, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`.
 - Otorisasi per objek: setiap query project/release memfilter `owner_user_id` (atau installation yang dimiliki user). Resource milik orang lain mengembalikan `404`, bukan `403`.
+- Bootstrap `/setup` sebelum GitHub App ada memakai `SETUP_TOKEN` acak dari installer. Endpoint hanya aktif bila App belum terkonfigurasi, dibatasi rate limit, dan token dihapus dari memori setelah manifest berhasil. `state` manifest ditandatangani HMAC, berumur 15 menit, dan terikat pada sesi admin atau token bootstrap.
 
 ### 3.2 Upload dan artefak
 - Hanya `PUT /api/v1/ci/.../artifact` dengan OIDC valid.
@@ -83,7 +84,7 @@ table inet stranos {
 - **Risiko yang diketahui**: app A masih bisa menghubungi port app B di `127.0.0.1`. Dikurangi dengan autentikasi di app B; dihilangkan penuh di fase 2 lewat nftables per-UID (hanya izinkan koneksi ke port milik sendiri) atau network namespace.
 
 ### 3.6 Secret
-- Rahasia platform hanya di env/file `0640 root:stranos` (`/etc/stranos/`): private key App, client secret, webhook secret, `SESSION_SECRET`, `ENCRYPTION_KEY`, token DNS.
+- Rahasia platform berada di env/file `0640 root:stranos` (`/etc/stranos/`) dan tabel `settings`. Kredensial GitHub App (client secret, webhook secret, private key) disimpan terenkripsi AES-256-GCM dengan AAD per nama; `SESSION_SECRET`, `ENCRYPTION_KEY`, dan token DNS tetap di env file. Tidak ada rahasia yang ditulis ke log.
 - Env user: AES-256-GCM di DB; didekripsi hanya saat menulis env file untuk agent; file `0600 root:root`.
 - Tidak pernah di-log: token GitHub, header `Authorization`, OIDC token, isi env, body upload.
 - Respons API tidak pernah memuat secret; `reveal` memerlukan sesi + CSRF dan dicatat.

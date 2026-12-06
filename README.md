@@ -32,7 +32,7 @@ Stranos mengubah satu server kecil (1 GB RAM cukup) menjadi platform deploy:
 - Build di GitHub Actions, server hanya menjalankan hasilnya
 - Satu kali auth GitHub, tanpa token atau SSH key manual
 - Dua domain terpisah: dashboard dan subdomain app (aman untuk cookie)
-- Wildcard HTTPS otomatis (DNS challenge)
+- HTTPS otomatis per subdomain (on-demand); wildcard DNS-01 opsional
 - Release immutable, promote dan rollback instan
 - Status build dan log live (SSE)
 - Env var terenkripsi, app terisolasi per user sistem

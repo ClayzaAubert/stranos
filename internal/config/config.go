@@ -33,6 +33,7 @@ type Config struct {
 	PublicIP        string
 	PublicIPv6      string
 	ACMEEmail       string
+	TLSMode         string
 	DNSProvider     string
 	DNSAPIToken     string
 	ReservedExtra   []string
@@ -42,6 +43,7 @@ type Config struct {
 	DBMaxIdle     int
 	DBAutoMigrate bool
 
+	SetupToken        string
 	SessionSecret     string
 	EncryptionKey     string
 	EncryptionKeyPrev string
@@ -101,6 +103,7 @@ func Load() (*Config, error) {
 		PublicIP:        os.Getenv("PUBLIC_IP"),
 		PublicIPv6:      os.Getenv("PUBLIC_IPV6"),
 		ACMEEmail:       os.Getenv("ACME_EMAIL"),
+		TLSMode:         env("TLS_MODE", defaultTLSMode(os.Getenv("DNS_API_TOKEN"))),
 		DNSProvider:     env("DNS_PROVIDER", "cloudflare"),
 		DNSAPIToken:     os.Getenv("DNS_API_TOKEN"),
 
@@ -109,6 +112,7 @@ func Load() (*Config, error) {
 		DBMaxIdle:     envInt("DB_MAX_IDLE", 5),
 		DBAutoMigrate: envBool("DB_AUTO_MIGRATE", true),
 
+		SetupToken:        os.Getenv("SETUP_TOKEN"),
 		SessionSecret:     os.Getenv("SESSION_SECRET"),
 		EncryptionKey:     os.Getenv("ENCRYPTION_KEY"),
 		EncryptionKeyPrev: os.Getenv("ENCRYPTION_KEY_PREV"),
@@ -231,15 +235,17 @@ func (c *Config) Validate() error {
 		if c.PublicIP == "" {
 			add("PUBLIC_IP is required")
 		}
-		if c.GitHubAppID == 0 || c.GitHubClientID == "" || c.GitHubClientSecret == "" || c.GitHubWebhookSecret == "" {
-			add("GitHub App credentials are required in production")
-		}
-		if c.GitHubPrivateKey == nil {
-			add("GITHUB_PRIVATE_KEY_PATH must contain a valid RSA private key")
-		}
 		if c.WorkflowRepo == "" {
 			add("WORKFLOW_REPO is required")
 		}
+	}
+	switch c.TLSMode {
+	case "dns", "on_demand":
+	default:
+		add("TLS_MODE must be dns or on_demand")
+	}
+	if c.Env == "production" && c.TLSMode == "dns" && c.DNSAPIToken == "" {
+		add("DNS_API_TOKEN is required when TLS_MODE=dns")
 	}
 	if c.PublicIP != "" && net.ParseIP(c.PublicIP) == nil {
 		add("PUBLIC_IP is not a valid IP address")
@@ -337,6 +343,13 @@ func loadKey(path string) (*rsa.PrivateKey, error) {
 		return nil, errors.New("not an RSA key")
 	}
 	return rk, nil
+}
+
+func defaultTLSMode(token string) string {
+	if strings.TrimSpace(token) != "" {
+		return "dns"
+	}
+	return "on_demand"
 }
 
 func defaultArch() string {

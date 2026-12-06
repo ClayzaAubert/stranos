@@ -111,10 +111,11 @@ func (s *Server) handleTLSAsk(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, r, http.StatusOK, map[string]any{
-		"version":          s.Version,
-		"dashboard_domain": s.Cfg.DashboardDomain,
-		"apps_domain":      s.Cfg.AppsDomain,
-		"github_app_slug":  s.Cfg.GitHubAppSlug,
+		"version":           s.Version,
+		"dashboard_domain":  s.Cfg.DashboardDomain,
+		"apps_domain":       s.Cfg.AppsDomain,
+		"github_app_slug":   s.GH.Slug(),
+		"github_configured": s.GH.Configured(),
 		"limits": map[string]any{
 			"max_projects":    s.Cfg.MaxProjectsPerUser,
 			"max_artifact_mb": s.Cfg.MaxArtifactMB,
@@ -147,11 +148,18 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	checks = append(checks, check{ID: "dns_dashboard", OK: resolve(s.Cfg.DashboardDomain),
 		Hint: "A/AAAA record untuk " + s.Cfg.DashboardDomain})
-	appsOK := resolve(s.Cfg.AppsDomain)
+	// Probe a random-looking subdomain so this verifies the wildcard record,
+	// not just an apex record that may not exist.
+	appsOK := resolve("stranos-check." + s.Cfg.AppsDomain)
 	checks = append(checks, check{ID: "dns_apps_wildcard", OK: appsOK,
 		Hint: "Tambahkan record A * untuk " + s.Cfg.AppsDomain})
-	checks = append(checks, check{ID: "tls", OK: s.Cfg.Env != "development", Hint: "Jalankan Caddy dengan HTTPS"})
-	checks = append(checks, check{ID: "github_app", OK: s.Cfg.GitHubAppID != 0 && s.Cfg.GitHubPrivateKey != nil})
+	tlsHint := "Sertifikat per subdomain lewat on-demand TLS"
+	if s.Cfg.TLSMode == "dns" {
+		tlsHint = "Sertifikat wildcard lewat DNS-01; periksa token DNS"
+	}
+	checks = append(checks, check{ID: "tls", OK: s.Cfg.Env != "development", Hint: tlsHint})
+	checks = append(checks, check{ID: "github_app", OK: s.GH.Configured(),
+		Hint: "Buat GitHub App dari checklist ini (manifest flow)"})
 	checks = append(checks, check{ID: "db", OK: s.Store.Ping(r.Context()) == nil})
 	_, agentErr := s.Agent.Health(r.Context())
 	checks = append(checks, check{ID: "agent", OK: agentErr == nil, Hint: "Pastikan stranos-agent jalan"})
@@ -193,8 +201,8 @@ func (s *Server) handleInstallations(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	installURL := ""
-	if s.Cfg.GitHubAppSlug != "" {
-		installURL = "https://github.com/apps/" + s.Cfg.GitHubAppSlug + "/installations/new"
+	if slug := s.GH.Slug(); slug != "" {
+		installURL = "https://github.com/apps/" + slug + "/installations/new"
 	}
 	respondJSON(w, r, http.StatusOK, map[string]any{"data": data, "install_url": installURL})
 }

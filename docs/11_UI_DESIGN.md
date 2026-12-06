@@ -176,7 +176,7 @@ Selesai: banner hijau "Deployed to https://blog.contohapp.dev" + **Visit**.
 - **Danger zone**: Pause project, Delete project (dialog, ketik slug).
 
 ### 5.9 Setup admin (`/setup`)
-Checklist dengan status: DNS dashboard, DNS wildcard apps, token DNS/TLS, GitHub App, koneksi DB, agent, versi Caddy. Tiap item ✓/✗ dengan petunjuk. Tombol **Create GitHub App** (manifest flow, `06` §8).
+Checklist dengan status: DNS dashboard, DNS wildcard apps, TLS (on-demand/DNS), GitHub App, koneksi DB, agent. Tiap item ✓/✗ dengan petunjuk. Tombol **Create GitHub App** (manifest flow, `06` §8); sebelum App ada, halaman menerima token bootstrap dari installer.
 
 ## 6. Komponen
 

@@ -16,9 +16,10 @@ Perkiraan RAM idle: stranos + agent < 100 MB, MariaDB (dituning) 100-150 MB, Cad
 ## 2. Prasyarat sebelum instalasi
 
 1. Dua domain dan DNS sesuai `09_DNS_DOMAINS.md` (record A dashboard, wildcard apps).
-2. Token DNS (Cloudflare) untuk zona `APPS_DOMAIN`.
-3. Akun GitHub yang akan menjadi admin (untuk allowlist).
-4. Repo publik `stranos-workflows` (fork/salin dari `workflows/`) dan tag `v1`.
+2. Akun GitHub yang akan menjadi admin (untuk allowlist).
+3. Repo publik `stranos-workflows` (fork/salin dari `workflows/`) dan tag `v1`.
+
+Token DNS/Cloudflare **tidak diperlukan** pada mode default `on_demand`. Sediakan hanya bila memilih `--tls-mode dns` (wildcard certificate).
 
 ## 3. `install.sh`
 
@@ -27,26 +28,31 @@ Dijalankan sebagai root: `curl -fsSL https://.../install.sh | sudo bash` (atau u
 Langkah:
 
 1. **Pemeriksaan**: root, OS didukung, arsitektur, RAM ≥ 1 GB, port 80/443 kosong atau milik Caddy.
-2. **Input** (interaktif atau flag/env): `DASHBOARD_DOMAIN`, `APPS_DOMAIN`, `ACME_EMAIL`, `DNS_PROVIDER`, `DNS_API_TOKEN`, login GitHub admin, `WORKFLOW_REPO`.
-3. **Pemeriksaan DNS**: resolusi dashboard dan wildcard cocok dengan IP publik; tes token DNS (buat/hapus TXT percobaan). Bila gagal: cetak instruksi dan berhenti (opsi `--skip-dns-check`).
-4. **Paket**: `apt install mariadb-server curl jq ufw` (dan dependensi build xcaddy bila perlu).
+2. **Input** (interaktif atau flag/env): empat nilai inti — `DASHBOARD_DOMAIN`, `APPS_DOMAIN`, `ACME_EMAIL`, dan login GitHub admin. `WORKFLOW_REPO` default `ClayzaAubert/stranos-workflows`. Mode TLS default `on_demand`; token DNS hanya ditanya bila `--tls-mode dns`.
+3. **Pemeriksaan DNS**: resolusi dashboard dan wildcard cocok dengan IP publik. Bila gagal: cetak instruksi dan berhenti (opsi `--skip-dns-check`).
+4. **Paket**: `apt install mariadb-server curl jq ufw` (dan plugin DNS bila mode `dns`).
 5. **User dan grup**: `stranos`; direktori `/etc/stranos`, `/var/lib/stranos`, `/srv/apps`, `/etc/stranos/env`, `/etc/caddy/apps.d`, `/opt/stranos`, `/var/backups/stranos` dengan izin sesuai `08` §4.
 6. **MariaDB**: terapkan `99-stranos.cnf` (`04` §7), restart, buat database `stranos` dan user `stranos` dengan password acak, izin hanya pada database itu.
-7. **Caddy**: pasang build dengan plugin DNS (unduh dari rilis Stranos atau `xcaddy`), tulis `Caddyfile` dari template, unit systemd Caddy.
+7. **Caddy**: pasang Caddy (build plugin DNS hanya untuk mode `dns`), render `/etc/caddy/stranos-apps-tls.caddy` (`on_demand` atau `dns`), tulis `Caddyfile`, unit systemd Caddy.
 8. **Binary**: unduh `stranos` dan `stranos-agent` untuk arsitektur server dari rilis, **verifikasi SHA-256**, pasang di `/usr/local/bin`.
-9. **Rahasia**: buat `SESSION_SECRET` dan `ENCRYPTION_KEY` (32 byte acak, base64); tulis `/etc/stranos/stranos.env` (`0640 root:stranos`).
+9. **Rahasia**: buat `SESSION_SECRET`, `ENCRYPTION_KEY` (32 byte acak, base64), dan `SETUP_TOKEN` sekali pakai; tulis `/etc/stranos/stranos.env` (`0640 root:stranos`).
 10. **Firewall**: `ufw` 22/80/443; nftables untuk pemblokiran app (`10` §3.5).
 11. **Layanan**: pasang unit `stranos`, `stranos-agent`, timer backup; `enable --now`.
-12. **GitHub App**: bila belum ada kredensial, cetak URL `https://DASHBOARD_DOMAIN/setup` untuk manifest flow (atau minta ID/secret/pem manual).
+12. **GitHub App**: installer tidak meminta kredensial. Bila belum ada, ia mencetak URL bootstrap `https://DASHBOARD_DOMAIN/setup?token=...`.
 13. **Ringkasan**: URL dashboard, lokasi berkas, cara melihat log, langkah berikutnya.
 
-Opsi: `--yes` (non-interaktif), `--skip-dns-check`, `--version vX.Y.Z`, `--no-ufw`, `--arch`, `--listen-addr` (default `127.0.0.1:8080`), dan `--skip-mariadb-tuning` bila MariaDB dipakai bersama layanan lain.
+Opsi: `--yes` (non-interaktif), `--skip-dns-check`, `--version vX.Y.Z`, `--no-ufw`, `--arch`, `--listen-addr` (default `127.0.0.1:8080`), `--skip-mariadb-tuning` bila MariaDB dipakai bersama layanan lain, `--tls-mode on_demand|dns`, dan `--setup-token TOKEN` untuk menentukan token bootstrap sendiri.
+
+Flag lama `--github-app-id`, `--github-app-slug`, `--github-client-id`, `--github-client-secret`, `--github-webhook-secret`, `--github-private-key` tetap didukung untuk instalasi otomatis, tetapi bukan jalur yang disarankan.
 
 ## 4. Setelah instalasi
 
-1. Buka `https://DASHBOARD_DOMAIN/setup` (admin, login GitHub) dan selesaikan checklist: DNS, TLS, GitHub App, DB, agent.
-2. Buat atau hubungkan GitHub App (manifest flow), lalu klik **Install** pada akun/repo.
-3. Coba New Project dengan repo contoh (Next.js minimal) dan pastikan URL hidup.
+1. Buka URL bootstrap yang dicetak installer (`/setup?token=...`).
+2. Klik **Create GitHub App**. GitHub menampilkan halaman konfirmasi; selesaikan. Semua kredensial dikembalikan otomatis dan disimpan terenkripsi.
+3. Setelah App dibuat, login dengan akun GitHub yang ada di allowlist, lalu selesaikan checklist `/setup`.
+4. Klik **Install GitHub App** pada akun/organisasi, lalu coba New Project dengan repo contoh (Next.js minimal) dan pastikan URL hidup.
+
+Token bootstrap tidak berlaku lagi setelah App dibuat. Bila URL bootstrap hilang, ambil `SETUP_TOKEN` dari `/etc/stranos/stranos.env` selama App belum ada; setelah itu tidak diperlukan.
 
 ## 5. Struktur layanan
 
@@ -109,6 +115,7 @@ Restore server baru: pasang Stranos via `install.sh`, hentikan layanan, pulihkan
 |---|---|---|
 | Dashboard tidak bisa dibuka | `systemctl status caddy stranos`, DNS | Perbaiki DNS/restart |
 | Sertifikat wildcard gagal | `journalctl -u caddy`, token DNS | `09` §9 |
+| Akses pertama subdomain lambat | Mode `on_demand` menerbitkan sertifikat saat handshake pertama | Normal; request berikutnya cepat |
 | Login GitHub gagal | Callback URL di GitHub App, `state_mismatch` | Samakan URL persis dengan `DASHBOARD_DOMAIN` |
 | `not_allowed` saat login | `ALLOWED_GITHUB_LOGINS` | Tambah login, restart |
 | Workflow tidak terbuat | Izin App (Workflows RW), Actions aktif | Perbarui izin; user menyetujui izin baru di GitHub |

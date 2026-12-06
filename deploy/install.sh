@@ -15,10 +15,15 @@
 #   --dashboard-domain FQDN
 #   --apps-domain FQDN
 #   --acme-email EMAIL
+#   --tls-mode MODE        on_demand (default, no DNS token) or dns
 #   --dns-provider NAME    caddy dns provider module suffix (default: cloudflare)
-#   --dns-api-token TOKEN
+#   --dns-api-token TOKEN  only for --tls-mode dns
 #   --workflow-repo OWNER/REPO
 #   --admin-login LOGIN    comma separated GitHub logins
+#   --setup-token TOKEN    one-time bootstrap token for /setup (default: random)
+#
+# GitHub App credentials are optional. When omitted, open /setup after install
+# and use the one-click manifest flow. The legacy flags remain for automation.
 #   --github-app-id ID
 #   --github-app-slug SLUG
 #   --github-client-id ID
@@ -38,10 +43,12 @@ ARCH=""
 DASHBOARD_DOMAIN="${DASHBOARD_DOMAIN:-}"
 APPS_DOMAIN="${APPS_DOMAIN:-}"
 ACME_EMAIL="${ACME_EMAIL:-}"
+TLS_MODE="${TLS_MODE:-}"
 DNS_PROVIDER="${DNS_PROVIDER:-}"
 DNS_API_TOKEN="${DNS_API_TOKEN:-}"
 WORKFLOW_REPO="${WORKFLOW_REPO:-}"
 ADMIN_LOGINS="${ALLOWED_GITHUB_LOGINS:-}"
+SETUP_TOKEN="${SETUP_TOKEN:-}"
 GITHUB_APP_ID="${GITHUB_APP_ID:-}"
 GITHUB_APP_SLUG="${GITHUB_APP_SLUG:-}"
 GITHUB_CLIENT_ID="${GITHUB_CLIENT_ID:-}"
@@ -72,16 +79,16 @@ Flags:
   --dashboard-domain FQDN
   --apps-domain FQDN
   --acme-email EMAIL
+  --tls-mode MODE        on_demand (default) or dns
   --dns-provider NAME    caddy dns provider module suffix (default: cloudflare)
-  --dns-api-token TOKEN
+  --dns-api-token TOKEN  only for --tls-mode dns
   --workflow-repo OWNER/REPO
   --admin-login LOGIN    comma separated GitHub logins
-  --github-app-id ID
-  --github-app-slug SLUG
-  --github-client-id ID
-  --github-client-secret SECRET
-  --github-webhook-secret SECRET
-  --github-private-key PATH
+  --setup-token TOKEN    one-time bootstrap token for /setup (default: random)
+
+GitHub App credentials are optional; create the app from /setup after install.
+Legacy flags (--github-app-id, --github-app-slug, --github-client-id,
+--github-client-secret, --github-webhook-secret, --github-private-key) still work.
 USAGE
 }
 
@@ -98,10 +105,12 @@ while [ $# -gt 0 ]; do
     --dashboard-domain) DASHBOARD_DOMAIN="${2:?}"; shift ;;
     --apps-domain) APPS_DOMAIN="${2:?}"; shift ;;
     --acme-email) ACME_EMAIL="${2:?}"; shift ;;
+    --tls-mode) TLS_MODE="${2:?}"; shift ;;
     --dns-provider) DNS_PROVIDER="${2:?}"; shift ;;
     --dns-api-token) DNS_API_TOKEN="${2:?}"; shift ;;
     --workflow-repo) WORKFLOW_REPO="${2:?}"; shift ;;
     --admin-login) ADMIN_LOGINS="${2:?}"; shift ;;
+    --setup-token) SETUP_TOKEN="${2:?}"; shift ;;
     --github-app-id) GITHUB_APP_ID="${2:?}"; shift ;;
     --github-app-slug) GITHUB_APP_SLUG="${2:?}"; shift ;;
     --github-client-id) GITHUB_CLIENT_ID="${2:?}"; shift ;;
@@ -177,10 +186,12 @@ if [ -f "$ENV_FILE" ]; then
   DASHBOARD_DOMAIN="${DASHBOARD_DOMAIN:-$(env_get DASHBOARD_DOMAIN)}"
   APPS_DOMAIN="${APPS_DOMAIN:-$(env_get APPS_DOMAIN)}"
   ACME_EMAIL="${ACME_EMAIL:-$(env_get ACME_EMAIL)}"
+  TLS_MODE="${TLS_MODE:-$(env_get TLS_MODE)}"
   DNS_PROVIDER="${DNS_PROVIDER:-$(env_get DNS_PROVIDER)}"
   DNS_API_TOKEN="${DNS_API_TOKEN:-$(env_get DNS_API_TOKEN)}"
   WORKFLOW_REPO="${WORKFLOW_REPO:-$(env_get WORKFLOW_REPO)}"
   ADMIN_LOGINS="${ADMIN_LOGINS:-$(env_get ALLOWED_GITHUB_LOGINS)}"
+  SETUP_TOKEN="${SETUP_TOKEN:-$(env_get SETUP_TOKEN)}"
   GITHUB_APP_ID="${GITHUB_APP_ID:-$(env_get GITHUB_APP_ID)}"
   GITHUB_APP_SLUG="${GITHUB_APP_SLUG:-$(env_get GITHUB_APP_SLUG)}"
   GITHUB_CLIENT_ID="${GITHUB_CLIENT_ID:-$(env_get GITHUB_CLIENT_ID)}"
@@ -194,7 +205,17 @@ fi
 if [ -z "$GITHUB_PRIVATE_KEY" ] && [ -f /etc/stranos/github-app.pem ]; then
   GITHUB_PRIVATE_KEY=/etc/stranos/github-app.pem
 fi
-DNS_PROVIDER="${DNS_PROVIDER:-cloudflare}"
+if [ -z "$TLS_MODE" ]; then
+  if [ -n "$DNS_API_TOKEN" ]; then TLS_MODE=dns; else TLS_MODE=on_demand; fi
+fi
+case "$TLS_MODE" in
+  dns|on_demand) ;;
+  *) die "--tls-mode must be dns or on_demand" ;;
+esac
+if [ "$TLS_MODE" = dns ]; then
+  DNS_PROVIDER="${DNS_PROVIDER:-cloudflare}"
+fi
+SETUP_TOKEN="${SETUP_TOKEN:-$(openssl rand -hex 24)}"
 DB_PASSWORD="${DB_PASSWORD:-$(openssl rand -hex 24)}"
 SESSION_SECRET="${SESSION_SECRET:-$(openssl rand -base64 32)}"
 ENCRYPTION_KEY="${ENCRYPTION_KEY:-$(openssl rand -base64 32)}"
@@ -217,38 +238,35 @@ prompt() {
 prompt DASHBOARD_DOMAIN "Dashboard domain (dash.example.com)"
 prompt APPS_DOMAIN "Apps domain (example.dev)"
 prompt ACME_EMAIL "ACME email"
-prompt DNS_API_TOKEN "DNS API token" 1
-prompt WORKFLOW_REPO "Workflow repo (owner/stranos-workflows)"
 prompt ADMIN_LOGINS "Admin GitHub login(s), comma separated"
-prompt GITHUB_APP_ID "GitHub App ID"
-prompt GITHUB_APP_SLUG "GitHub App slug"
-prompt GITHUB_CLIENT_ID "GitHub App client ID"
-prompt GITHUB_CLIENT_SECRET "GitHub App client secret" 1
-prompt GITHUB_WEBHOOK_SECRET "GitHub webhook secret" 1
-prompt GITHUB_PRIVATE_KEY "GitHub App private key path"
+if [ "$TLS_MODE" = dns ]; then
+  prompt DNS_API_TOKEN "DNS API token" 1
+fi
+WORKFLOW_REPO="${WORKFLOW_REPO:-ClayzaAubert/stranos-workflows}"
 
 missing=0
 for pair in \
   "DASHBOARD_DOMAIN:$DASHBOARD_DOMAIN" \
   "APPS_DOMAIN:$APPS_DOMAIN" \
   "ACME_EMAIL:$ACME_EMAIL" \
-  "DNS_API_TOKEN:$DNS_API_TOKEN" \
   "WORKFLOW_REPO:$WORKFLOW_REPO" \
-  "ADMIN_GITHUB_LOGINS:$ADMIN_LOGINS" \
-  "GITHUB_APP_ID:$GITHUB_APP_ID" \
-  "GITHUB_CLIENT_ID:$GITHUB_CLIENT_ID" \
-  "GITHUB_CLIENT_SECRET:$GITHUB_CLIENT_SECRET" \
-  "GITHUB_WEBHOOK_SECRET:$GITHUB_WEBHOOK_SECRET" \
-  "GITHUB_PRIVATE_KEY_PATH:$GITHUB_PRIVATE_KEY"; do
+  "ADMIN_GITHUB_LOGINS:$ADMIN_LOGINS"; do
   if [ -z "${pair#*:}" ]; then
     warn "missing ${pair%%:*}"
     missing=1
   fi
 done
 [ "$missing" -eq 0 ] || die "required values missing; pass flags or run interactively"
+if [ "$TLS_MODE" = dns ] && [ -z "$DNS_API_TOKEN" ]; then
+  die "DNS_API_TOKEN is required when --tls-mode dns"
+fi
 
-[ -f "$GITHUB_PRIVATE_KEY" ] || die "private key not found: $GITHUB_PRIVATE_KEY"
-openssl rsa -in "$GITHUB_PRIVATE_KEY" -check -noout >/dev/null 2>&1 || die "invalid RSA private key: $GITHUB_PRIVATE_KEY"
+# Manual GitHub App credentials are optional; the setup wizard normally creates
+# the app. Validate them only when the operator supplied them.
+if [ -n "$GITHUB_PRIVATE_KEY" ]; then
+  [ -f "$GITHUB_PRIVATE_KEY" ] || die "private key not found: $GITHUB_PRIVATE_KEY"
+  openssl rsa -in "$GITHUB_PRIVATE_KEY" -check -noout >/dev/null 2>&1 || die "invalid RSA private key: $GITHUB_PRIVATE_KEY"
+fi
 
 PUBLIC_IP="${PUBLIC_IP:-$(curl -fsS --max-time 10 https://api.ipify.org 2>/dev/null || true)}"
 [ -n "$PUBLIC_IP" ] || die "could not determine public IP; set PUBLIC_IP"
@@ -272,21 +290,26 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq mariadb-server curl jq openssl ca-certificates ufw nftables >/dev/null
 if ! command -v caddy >/dev/null; then
-  log "installing Caddy with the $DNS_PROVIDER DNS module"
-  caddy_url="https://caddyserver.com/api/download?os=linux&arch=${ARCH}&p=github.com/caddy-dns/${DNS_PROVIDER}"
+  if [ "$TLS_MODE" = dns ]; then
+    log "installing Caddy with the $DNS_PROVIDER DNS module"
+    caddy_url="https://caddyserver.com/api/download?os=linux&arch=${ARCH}&p=github.com/caddy-dns/${DNS_PROVIDER}"
+  else
+    log "installing Caddy (on-demand TLS, no DNS plugin)"
+    caddy_url="https://caddyserver.com/api/download?os=linux&arch=${ARCH}"
+  fi
   if curl -fsSL --max-time 300 "$caddy_url" -o /usr/bin/caddy; then
     chmod 0755 /usr/bin/caddy
     if ! /usr/bin/caddy version >/dev/null 2>&1; then
       rm -f /usr/bin/caddy
       warn "downloaded Caddy binary is not runnable."
-      warn "Build it with $SRC/deploy/build-caddy.sh $DNS_PROVIDER /usr/bin/caddy or install a matching package."
-    elif ! /usr/bin/caddy list-modules 2>/dev/null | grep -q "dns.providers.$DNS_PROVIDER"; then
+      warn "Install Caddy manually and re-run the installer."
+    elif [ "$TLS_MODE" = dns ] && ! /usr/bin/caddy list-modules 2>/dev/null | grep -q "dns.providers.$DNS_PROVIDER"; then
       warn "Caddy is missing dns.providers.$DNS_PROVIDER; wildcard TLS will fail."
     fi
   else
     rm -f /usr/bin/caddy
-    warn "could not download Caddy with the DNS module."
-    warn "Build it with $SRC/deploy/build-caddy.sh $DNS_PROVIDER /usr/bin/caddy or install a matching package."
+    warn "could not download Caddy."
+    warn "Install Caddy manually and re-run the installer."
   fi
 fi
 
@@ -324,11 +347,13 @@ GRANT ALL PRIVILEGES ON stranos.* TO 'stranos'@'localhost';
 FLUSH PRIVILEGES;
 SQL
 
-if [ "$GITHUB_PRIVATE_KEY" != "/etc/stranos/github-app.pem" ]; then
-  install -m 0640 -o root -g stranos "$GITHUB_PRIVATE_KEY" /etc/stranos/github-app.pem
-else
-  chown root:stranos /etc/stranos/github-app.pem
-  chmod 0640 /etc/stranos/github-app.pem
+if [ -n "$GITHUB_PRIVATE_KEY" ]; then
+  if [ "$GITHUB_PRIVATE_KEY" != "/etc/stranos/github-app.pem" ]; then
+    install -m 0640 -o root -g stranos "$GITHUB_PRIVATE_KEY" /etc/stranos/github-app.pem
+  else
+    chown root:stranos /etc/stranos/github-app.pem
+    chmod 0640 /etc/stranos/github-app.pem
+  fi
 fi
 
 log "writing configuration"
@@ -340,19 +365,15 @@ DASHBOARD_DOMAIN=${DASHBOARD_DOMAIN}
 APPS_DOMAIN=${APPS_DOMAIN}
 PUBLIC_IP=${PUBLIC_IP}
 ACME_EMAIL=${ACME_EMAIL}
-DNS_PROVIDER=${DNS_PROVIDER}
-DNS_API_TOKEN=${DNS_API_TOKEN}
+TLS_MODE=${TLS_MODE}
+$(if [ "$TLS_MODE" = dns ]; then printf 'DNS_PROVIDER=%s\nDNS_API_TOKEN=%s\n' "$DNS_PROVIDER" "$DNS_API_TOKEN"; fi)
 DB_DSN=stranos:${DB_PASSWORD}@unix(/run/mysqld/mysqld.sock)/stranos?parseTime=true&loc=UTC&charset=utf8mb4&timeout=5s
 SESSION_SECRET=${SESSION_SECRET}
 ENCRYPTION_KEY=${ENCRYPTION_KEY}
+SETUP_TOKEN=${SETUP_TOKEN}
 ALLOWED_GITHUB_LOGINS=${ADMIN_LOGINS}
 ADMIN_GITHUB_LOGINS=${ADMIN_LOGINS}
-GITHUB_APP_ID=${GITHUB_APP_ID}
-GITHUB_APP_SLUG=${GITHUB_APP_SLUG}
-GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID}
-GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET}
-GITHUB_PRIVATE_KEY_PATH=/etc/stranos/github-app.pem
-GITHUB_WEBHOOK_SECRET=${GITHUB_WEBHOOK_SECRET}
+$(if [ -n "$GITHUB_APP_ID" ]; then printf 'GITHUB_APP_ID=%s\nGITHUB_APP_SLUG=%s\nGITHUB_CLIENT_ID=%s\nGITHUB_CLIENT_SECRET=%s\nGITHUB_PRIVATE_KEY_PATH=/etc/stranos/github-app.pem\nGITHUB_WEBHOOK_SECRET=%s\n' "$GITHUB_APP_ID" "$GITHUB_APP_SLUG" "$GITHUB_CLIENT_ID" "$GITHUB_CLIENT_SECRET" "$GITHUB_WEBHOOK_SECRET"; fi)
 OIDC_AUDIENCE=https://${DASHBOARD_DOMAIN}
 WORKFLOW_REPO=${WORKFLOW_REPO}
 WORKFLOW_VERSION=${WORKFLOW_VERSION:-v1}
@@ -401,6 +422,21 @@ install -m 0755 "$SRC/deploy/stranos-backup.sh" /usr/local/bin/stranos-backup
 
 log "writing Caddy configuration"
 if command -v caddy >/dev/null; then
+  tls_snippet=/etc/caddy/stranos-apps-tls.caddy
+  if [ "$TLS_MODE" = dns ]; then
+    cat > "$tls_snippet" <<EOF
+tls {
+	dns ${DNS_PROVIDER} {env.DNS_API_TOKEN}
+}
+EOF
+  else
+    cat > "$tls_snippet" <<'EOF'
+tls {
+	on_demand
+}
+EOF
+  fi
+  chmod 0644 "$tls_snippet"
   install -m 0644 "$SRC/deploy/Caddyfile.tmpl" /etc/caddy/Caddyfile
   if [ -f "$SRC/deploy/caddy.service" ]; then
     caddy_bin=$(command -v caddy)
@@ -458,7 +494,13 @@ Logs      : journalctl -u stranos -f / journalctl -u stranos-agent -f
 Backups   : ${BACKUP_DIR:-/var/backups/stranos}
 
 Next:
-  1. Open https://${DASHBOARD_DOMAIN}/setup and complete the checklist.
-  2. Install the GitHub App on your account or organization.
-  3. Import a repository and verify its URL.
+  1. Open the setup URL below and create the GitHub App (manifest flow).
+  2. Sign in with an allowed GitHub login after the App is created.
+  3. Install the App on your account or organization, then import a repository.
 EOF
+if [ -z "${GITHUB_APP_ID}" ]; then
+  printf '\nBootstrap : https://%s/setup?token=%s\n' "$DASHBOARD_DOMAIN" "$SETUP_TOKEN"
+  printf '            This one-time token works only until the GitHub App exists.\n'
+else
+  printf '\nSetup     : https://%s/setup\n' "$DASHBOARD_DOMAIN"
+fi

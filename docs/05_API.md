@@ -110,6 +110,7 @@ Hapus sesi dan cookie. `204`.
   "dashboard_domain": "dash.contohmu.com",
   "apps_domain": "contohapp.dev",
   "github_app_slug": "stranos-app",
+  "github_configured": true,
   "limits": { "max_projects": 10, "max_artifact_mb": 200 },
   "frameworks": ["nextjs", "nuxt", "static", "go"]
 }
@@ -127,7 +128,21 @@ Dipakai halaman `/setup`.
 ```
 
 ### `GET /internal/tls/ask?domain=<host>` (hanya `127.0.0.1`)
-Dipakai Caddy untuk on-demand TLS (cadangan, lihat `09` §3). `200` bila host adalah subdomain project yang ada atau domain custom terverifikasi, selain itu `404`.
+Dipakai Caddy untuk on-demand TLS (lihat `09` §3). `200` bila host adalah subdomain project yang ada atau domain custom terverifikasi, selain itu `404`.
+
+### `GET /api/v1/setup/github-app`
+Mengembalikan manifest GitHub App dan target form. Sebelum App ada, wajib menyertakan token bootstrap lewat header `X-Setup-Token` (atau query `token`) yang dicetak installer. Setelah App ada, wajib sesi admin.
+```json
+{
+  "post_url": "https://github.com/settings/apps/new?state=...",
+  "manifest": { "name": "Stranos", "redirect_url": "https://dash.contohmu.com/setup/github-app/callback", "...": "..." },
+  "state": "nonce.expiry.signature",
+  "bootstrap": true
+}
+```
+
+### `POST /api/v1/setup/github-app`
+Menukar `code` manifest dengan kredensial App (`POST /app-manifests/{code}/conversions`), menyimpannya terenkripsi, lalu mengonfigurasi klien GitHub tanpa restart. Body `{"code":"...","state":"..."}`. `state` membuktikan token bootstrap (sekali pakai) atau sesi admin + CSRF. Mengembalikan `{"slug":"stranos-app","install_url":"https://github.com/apps/.../installations/new"}`.
 
 ### `GET /metrics` (hanya `127.0.0.1`)
 Metrik Prometheus (lihat `14` §6).

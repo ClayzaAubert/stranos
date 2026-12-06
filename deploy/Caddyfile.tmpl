@@ -1,5 +1,8 @@
 {
 	email {$ACME_EMAIL}
+	on_demand_tls {
+		ask http://{$LISTEN_ADDR}/internal/tls/ask
+	}
 }
 
 # Dashboard and control plane.
@@ -26,9 +29,8 @@
 
 # Automatic project subdomains. Each project is a snippet in apps.d.
 *.{$APPS_DOMAIN} {
-	tls {
-		dns {$DNS_PROVIDER} {env.DNS_API_TOKEN}
-	}
+	# Rendered by install.sh: DNS-01 wildcard or on-demand per-host certs.
+	import /etc/caddy/stranos-apps-tls.caddy
 	encode zstd gzip
 	header -Server
 	import /etc/caddy/apps.d/*.caddy

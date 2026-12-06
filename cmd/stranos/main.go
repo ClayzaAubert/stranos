@@ -19,6 +19,7 @@ import (
 	"github.com/stranos/stranos/internal/httpapi"
 	"github.com/stranos/stranos/internal/oidc"
 	"github.com/stranos/stranos/internal/pipeline"
+	"github.com/stranos/stranos/internal/settings"
 	"github.com/stranos/stranos/internal/store"
 )
 
@@ -53,10 +54,15 @@ func run() error {
 		}
 	}
 
+	sec, err := settings.New(st, cfg.EncryptionKey)
+	if err != nil {
+		return err
+	}
 	gh := github.New(cfg.GitHubAppID, cfg.GitHubPrivateKey, cfg.GitHubClientID, cfg.GitHubClientSecret)
 	if cfg.GitHubAPIBase != "" {
 		gh.APIBase = cfg.GitHubAPIBase
 	}
+	applyStoredGitHub(ctx, gh, sec, cfg, logger)
 	au, err := auth.New(cfg, st, gh)
 	if err != nil {
 		return err
@@ -72,7 +78,7 @@ func run() error {
 	pl.Log = logger
 	pl.Reconcile(ctx)
 
-	srv := httpapi.New(cfg, st, au, gh, ver, pl, ag, bus, logger, version)
+	srv := httpapi.New(cfg, st, au, gh, ver, pl, ag, bus, sec, logger, version)
 	hs := &http.Server{
 		Addr:              cfg.ListenAddr,
 		Handler:           srv.Handler(),
@@ -101,6 +107,41 @@ func run() error {
 	defer cancel()
 	logger.Info("shutting down")
 	return hs.Shutdown(shutdownCtx)
+}
+
+// applyStoredGitHub merges GitHub App credentials saved by the setup wizard.
+// Explicit environment values win; stored values fill the gaps.
+func applyStoredGitHub(ctx context.Context, gh *github.Client, sec *settings.Service,
+	cfg *config.Config, log *slog.Logger) {
+	stored, err := sec.LoadGitHub(ctx)
+	if err != nil {
+		log.Warn("load stored github app", "err", err)
+		return
+	}
+	if stored == nil {
+		return
+	}
+	creds := *stored
+	if cfg.GitHubAppID != 0 {
+		creds.AppID = cfg.GitHubAppID
+	}
+	if cfg.GitHubAppSlug != "" {
+		creds.Slug = cfg.GitHubAppSlug
+	}
+	if cfg.GitHubClientID != "" {
+		creds.ClientID = cfg.GitHubClientID
+	}
+	if cfg.GitHubClientSecret != "" {
+		creds.ClientSecret = cfg.GitHubClientSecret
+	}
+	if cfg.GitHubWebhookSecret != "" {
+		creds.WebhookSecret = cfg.GitHubWebhookSecret
+	}
+	if cfg.GitHubPrivateKey != nil {
+		creds.PrivateKey = cfg.GitHubPrivateKey
+		creds.PrivateKeyPEM = nil
+	}
+	gh.Configure(creds)
 }
 
 // housekeeping prunes expired sessions and old webhook deliveries.

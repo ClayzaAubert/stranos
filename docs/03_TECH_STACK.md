@@ -17,7 +17,7 @@
 | UI kit | **Nuxt UI** + Tailwind | Komponen siap, tema dark mudah |
 | Font | IBM Plex Sans/Mono via `@nuxt/fonts` | Self-host, terbaca untuk UI padat |
 | Realtime | Server-Sent Events | Satu arah, sederhana, lewat Caddy tanpa konfigurasi khusus |
-| Reverse proxy | **Caddy** (build dengan plugin DNS) | TLS wildcard otomatis |
+| Reverse proxy | **Caddy** (plugin DNS hanya untuk mode wildcard) | TLS on-demand default, wildcard opsional |
 | Process manager | **systemd** | Tanpa Docker |
 | CI | GitHub Actions (reusable workflow) | Build tidak membebani server |
 

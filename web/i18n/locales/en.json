@@ -198,6 +198,28 @@
       "github_app": "GitHub App",
       "db": "Database",
       "agent": "Agent socket"
+    },
+    "githubApp": {
+      "title": "GitHub App",
+      "pending": "Create the GitHub App that lets Stranos read repositories, commit workflows, and receive webhooks. GitHub fills in every credential automatically.",
+      "configured": "Connected as {slug}. Install it on your account or organization to grant repository access.",
+      "create": "Create GitHub App",
+      "creating": "Opening GitHub…",
+      "install": "Install GitHub App",
+      "signIn": "The GitHub App is connected. Sign in with an allowed GitHub login to finish setup.",
+      "tokenLabel": "Setup token",
+      "tokenPlaceholder": "Token printed by install.sh",
+      "tokenHint": "The installer printed a one-time /setup?token=… URL. This token stops working once the App exists.",
+      "tokenRequired": "Enter the setup token printed by the installer first."
+    },
+    "appCallback": {
+      "title": "Connecting GitHub App",
+      "working": "Exchanging the code with GitHub and saving the credentials…",
+      "done": "GitHub App connected.",
+      "failed": "Could not connect the GitHub App.",
+      "missing": "GitHub returned without a manifest code. Start again from setup.",
+      "back": "Back to setup",
+      "signIn": "Sign in with GitHub"
     }
   },
   "new": {

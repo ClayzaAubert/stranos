@@ -49,7 +49,7 @@ Langkah rinci per layar ada di `11_UI_DESIGN.md`; alur teknis di `02_ARCHITECTUR
 - Deteksi framework: Next.js, Nuxt, Vite/static, Go
 - Auto-generate workflow di repo user
 - Monitoring build live + log
-- Deploy otomatis via systemd, subdomain otomatis dengan HTTPS wildcard
+- Deploy otomatis via systemd, subdomain otomatis dengan HTTPS (on-demand atau wildcard)
 - Daftar release, promote, rollback
 - Environment variable runtime terenkripsi
 - Dua domain (dashboard dan apps)

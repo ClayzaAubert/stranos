@@ -19,17 +19,31 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
+// Credentials are the GitHub App values used by the client. The private key
+// may be supplied parsed or as PEM; Configure parses PEM when needed.
+type Credentials struct {
+	AppID         int64
+	Slug          string
+	ClientID      string
+	ClientSecret  string
+	WebhookSecret string
+	PrivateKey    *rsa.PrivateKey
+	PrivateKeyPEM []byte
+}
+
+// Configured reports whether the App ID, client ID, and private key are present.
+func (c Credentials) Configured() bool {
+	return c.AppID != 0 && c.ClientID != "" && c.PrivateKey != nil
+}
+
 // Client talks to the GitHub REST API as a GitHub App and as a user.
 type Client struct {
-	APIBase      string
-	OAuthBase    string
-	AppID        int64
-	PrivateKey   *rsa.PrivateKey
-	ClientID     string
-	ClientSecret string
-	HTTP         *http.Client
+	APIBase   string
+	OAuthBase string
+	HTTP      *http.Client
 
 	mu     sync.Mutex
+	creds  Credentials
 	tokens map[int64]cachedToken
 }
 
@@ -40,17 +54,50 @@ type cachedToken struct {
 
 // New creates a client.
 func New(appID int64, key *rsa.PrivateKey, clientID, clientSecret string) *Client {
-	return &Client{
-		APIBase:      "https://api.github.com",
-		OAuthBase:    "https://github.com",
-		AppID:        appID,
-		PrivateKey:   key,
-		ClientID:     clientID,
-		ClientSecret: clientSecret,
-		HTTP:         &http.Client{Timeout: 20 * time.Second},
-		tokens:       map[int64]cachedToken{},
+	c := &Client{
+		APIBase:   "https://api.github.com",
+		OAuthBase: "https://github.com",
+		HTTP:      &http.Client{Timeout: 20 * time.Second},
+		tokens:    map[int64]cachedToken{},
 	}
+	c.Configure(Credentials{AppID: appID, ClientID: clientID, ClientSecret: clientSecret, PrivateKey: key})
+	return c
 }
+
+// Configure replaces the app credentials and clears cached tokens.
+func (c *Client) Configure(creds Credentials) {
+	if creds.PrivateKey == nil && len(creds.PrivateKeyPEM) > 0 {
+		if key, err := ParsePrivateKey(creds.PrivateKeyPEM); err == nil {
+			creds.PrivateKey = key
+		}
+	}
+	c.mu.Lock()
+	c.creds = creds
+	c.tokens = map[int64]cachedToken{}
+	c.mu.Unlock()
+}
+
+// Credentials returns a copy of the current credentials.
+func (c *Client) Credentials() Credentials {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.creds
+}
+
+// Configured reports whether the app has the minimum usable credentials.
+func (c *Client) Configured() bool { return c.Credentials().Configured() }
+
+// AppID returns the configured GitHub App ID.
+func (c *Client) AppID() int64 { return c.Credentials().AppID }
+
+// Slug returns the configured GitHub App slug.
+func (c *Client) Slug() string { return c.Credentials().Slug }
+
+// ClientID returns the OAuth client ID.
+func (c *Client) ClientID() string { return c.Credentials().ClientID }
+
+// WebhookSecret returns the webhook signing secret.
+func (c *Client) WebhookSecret() string { return c.Credentials().WebhookSecret }
 
 // APIError is a non-2xx GitHub response.
 type APIError struct {
@@ -77,15 +124,22 @@ func IsConflict(err error) bool {
 
 // AppJWT signs a short-lived app JWT.
 func (c *Client) AppJWT(now time.Time) (string, error) {
-	if c.PrivateKey == nil {
+	key, appID := c.signingKey()
+	if key == nil {
 		return "", errors.New("github app private key not configured")
 	}
 	claims := jwt.MapClaims{
-		"iss": c.AppID,
+		"iss": appID,
 		"iat": now.Add(-60 * time.Second).Unix(),
 		"exp": now.Add(9 * time.Minute).Unix(),
 	}
-	return jwt.NewWithClaims(jwt.SigningMethodRS256, claims).SignedString(c.PrivateKey)
+	return jwt.NewWithClaims(jwt.SigningMethodRS256, claims).SignedString(key)
+}
+
+func (c *Client) signingKey() (*rsa.PrivateKey, int64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.creds.PrivateKey, c.creds.AppID
 }
 
 // InstallationToken returns a cached installation token.
@@ -209,18 +263,26 @@ func (c *Client) oauth(ctx context.Context, form url.Values) (*TokenResult, erro
 
 // ExchangeCode trades an OAuth code for a user token.
 func (c *Client) ExchangeCode(ctx context.Context, code string) (*TokenResult, error) {
+	creds := c.Credentials()
+	if creds.ClientID == "" || creds.ClientSecret == "" {
+		return nil, errors.New("github app client credentials not configured")
+	}
 	return c.oauth(ctx, url.Values{
-		"client_id":     {c.ClientID},
-		"client_secret": {c.ClientSecret},
+		"client_id":     {creds.ClientID},
+		"client_secret": {creds.ClientSecret},
 		"code":          {code},
 	})
 }
 
 // Refresh refreshes a user token.
 func (c *Client) Refresh(ctx context.Context, refreshToken string) (*TokenResult, error) {
+	creds := c.Credentials()
+	if creds.ClientID == "" || creds.ClientSecret == "" {
+		return nil, errors.New("github app client credentials not configured")
+	}
 	return c.oauth(ctx, url.Values{
-		"client_id":     {c.ClientID},
-		"client_secret": {c.ClientSecret},
+		"client_id":     {creds.ClientID},
+		"client_secret": {creds.ClientSecret},
 		"grant_type":    {"refresh_token"},
 		"refresh_token": {refreshToken},
 	})

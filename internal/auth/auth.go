@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -62,10 +63,36 @@ func (s *Service) VerifyState(v string) bool {
 	return hmac.Equal([]byte(sig), []byte(s.sign(nonce)))
 }
 
-func (s *Service) sign(v string) string {
+func (s *Service) sign(v string) string { return s.signWith("oauth-state:", v) }
+
+func (s *Service) signWith(prefix, v string) string {
 	mac := hmac.New(sha256.New, s.secret)
-	mac.Write([]byte("oauth-state:" + v))
+	mac.Write([]byte(prefix + v))
 	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// SetupState creates a short-lived, HMAC-signed state value bound to an admin
+// user for the GitHub App manifest flow.
+func (s *Service) SetupState(userID string, ttl time.Duration) string {
+	payload := userID + "." + strconv.FormatInt(s.Now().Add(ttl).Unix(), 10) + "." + crypto.RandomToken(9)
+	return payload + "." + s.signWith("setup-app:", payload)
+}
+
+// VerifySetupState validates a manifest-flow state and returns the bound user ID.
+func (s *Service) VerifySetupState(v string) (string, bool) {
+	parts := strings.Split(v, ".")
+	if len(parts) != 4 || parts[0] == "" || parts[1] == "" || parts[2] == "" {
+		return "", false
+	}
+	payload := strings.Join(parts[:3], ".")
+	if !hmac.Equal([]byte(parts[3]), []byte(s.signWith("setup-app:", payload))) {
+		return "", false
+	}
+	exp, err := strconv.ParseInt(parts[1], 10, 64)
+	if err != nil || s.Now().Unix() > exp {
+		return "", false
+	}
+	return parts[0], true
 }
 
 // LoginResult is the outcome of a successful OAuth callback.

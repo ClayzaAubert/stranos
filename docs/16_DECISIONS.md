@@ -84,7 +84,7 @@ Format: **Konteks → Keputusan → Konsekuensi**. Tambah ADR baru di bagian baw
 - **Keputusan**: Setelah `nuxt generate`, `web/scripts/externalize-inline.mjs` memindahkan setiap skrip inline ke `/_nuxt/inline-<hash>.js` dan menulis tag `src` biasa.
 - **Konsekuensi**: CSP dashboard tetap `script-src 'self'`; build statis menambah satu langkah pasca-generate yang wajib dijalankan sebelum embed.
 
-## ADR-017: Kredensial GitHub App diberikan saat install
+## ADR-017: Kredensial GitHub App diberikan saat install (digantikan ADR-028)
 - **Konteks**: Manifest flow membutuhkan endpoint publik, state, dan penulisan secret sebelum dashboard hidup; ini menambah permukaan serangan di tahap instalasi.
 - **Keputusan**: `install.sh` meminta `GITHUB_APP_ID`, slug, client ID/secret, webhook secret, dan private key. `/setup` hanya memverifikasi status.
 - **Konsekuensi**: Instalasi manual beberapa field, tetapi tidak ada endpoint pembuat App yang terbuka. Manifest flow dapat ditambahkan nanti sebagai opsi.
@@ -103,7 +103,7 @@ Format: **Konteks → Keputusan → Konsekuensi**. Tambah ADR baru di bagian baw
 - **Konteks**: `14` membutuhkan `migrate`, `doctor`, `upgrade`, `uninstall`, dan `rotate-keys` tanpa binary terpisah.
 - **Keputusan**: Binary yang sama memakai subcommand; migrasi, pemeriksaan konfigurasi/DB/agent/DNS/disk, unduhan rilis dengan verifikasi SHA-256, uninstall berbasis konfirmasi domain, dan rotasi AES-GCM dengan transaksi DB serta pembaruan env file.
 - **Konsekuensi**: Tidak ada binary tambahan; perintah destruktif tetap butuh root dan konfirmasi. Rotasi kunci menulis `ENCRYPTION_KEY_PREV` dan me-restart layanan.
-## ADR-021: Caddy dengan plugin DNS dibangun terpisah
+## ADR-021: Caddy dengan plugin DNS dibangun terpisah (dipersempit ADR-029)
 - **Konteks**: Wildcard TLS memerlukan modul DNS yang tidak ada di paket Caddy distro.
 - **Keputusan**: `install.sh` mengunduh build resmi yang sudah memuat `github.com/caddy-dns/<provider>` dari `caddyserver.com/api/download`; bila gagal, installer memakai binary yang ada atau menyuruh operator memakai `deploy/build-caddy.sh` (xcaddy).
 - **Konsekuensi**: Build dari sumber tidak dijalankan otomatis di server 1 GB. Template Caddyfile tetap memakai `{$DNS_PROVIDER}` dan memvalidasi bahwa modul DNS benar-benar ada.
@@ -112,7 +112,7 @@ Format: **Konteks → Keputusan → Konsekuensi**. Tambah ADR baru di bagian baw
 - **Keputusan**: Workflow `.github/workflows/release.yml` membangun dashboard, meng-embed aset, lalu menghasilkan tarball `stranos`/`stranos-agent` untuk amd64 dan arm64 beserta `checksums.txt` pada tag `v*`.
 - **Konsekuensi**: `install.sh` dan `stranos upgrade` memakai nama `{binary}_{version}_linux_{arch}.tar.gz`; checksum wajib cocok sebelum binary dipasang.
 
-## ADR-023: Validasi konfigurasi produksi vs development
+## ADR-023: Validasi konfigurasi produksi vs development (diamandemen ADR-028)
 - **Konteks**: `13` menandai `PUBLIC_IP`, kredensial GitHub App, dan `WORKFLOW_REPO` wajib, tetapi pengembangan lokal dan uji UI tidak selalu memilikinya.
 - **Keputusan**: Field tersebut wajib hanya saat `STRANOS_ENV=production`; mode development tetap memvalidasi domain terpisah, secret, database, dan allowlist (atau `DEV_FAKE_LOGIN`).
 - **Konsekuensi**: Server produksi tetap menolak start tanpa kredensial lengkap, sedangkan pengembangan tidak memerlukan GitHub App. Tidak ada jalur produksi yang melemah.
@@ -136,5 +136,15 @@ Format: **Konteks → Keputusan → Konsekuensi**. Tambah ADR baru di bagian baw
 - **Konteks**: Test store dan otorisasi membutuhkan MariaDB nyata; E2E butuh server Go nyata untuk menyajikan SPA.
 - **Keputusan**: `TEST_DB_DSN` mengaktifkan test integrasi (skip bila kosong). CI menyediakan service MariaDB untuk job Go dan E2E. Playwright mem-mock `/api/v1/**` tetapi memakai server Go dan Chromium nyata; lokal memakai Chromium sistem, CI memakai bundel Playwright.
 - **Konsekuensi**: Test default tetap jalan tanpa DB; CI menangkap regresi SQL/otorisasi dan UI. E2E tidak membutuhkan GitHub App/kredensial.
+
+## ADR-028: GitHub App dibuat lewat manifest flow dan disimpan terenkripsi
+- **Konteks**: Meminta App ID, client secret, webhook secret, dan private key saat install rawan salah salin dan membuat pemilik harus paham banyak field. Namun endpoint pembuat App juga tidak boleh terbuka tanpa batas.
+- **Keputusan**: Installer membuat `SETUP_TOKEN` acak dan mencetak `/setup?token=...`. Halaman setup (bisa diakses tanpa sesi selama App belum ada) meminta manifest bertanda tangan, browser POST ke GitHub, lalu callback menukar `code` lewat `POST /app-manifests/{code}/conversions`. Kredensial disimpan terenkripsi (AES-256-GCM, AAD `setting:<name>`) di tabel `settings`, dan klien GitHub dikonfigurasi ulang tanpa restart. Token bootstrap bersifat sekali pakai; setelah App ada, pembuatan ulang butuh sesi admin + CSRF. Nilai environment tetap didukung dan menang atas nilai tersimpan.
+- **Konsekuensi**: Installer hanya menanyakan empat nilai inti dan kredensial GitHub tidak lagi wajib saat start. Permukaan serangan endpoint setup dibatasi allowlist login, token bootstrap, state HMAC berumur 15 menit, dan rate limit. `docs/13`, `14`, `05`, dan `06` mengikuti alur ini.
+
+## ADR-029: On-demand TLS sebagai mode default
+- **Konteks**: Wildcard certificate memaksa token DNS dan build Caddy dengan plugin, padahal satu record wildcard `*` sudah cukup untuk semua subdomain project.
+- **Keputusan**: Default `TLS_MODE=on_demand`; Caddy meminta sertifikat per host saat handshake pertama dan bertanya ke `GET /internal/tls/ask` (loopback). `TLS_MODE=dns` tetap tersedia untuk wildcard/volume besar dan mewajibkan `DNS_API_TOKEN`. Installer merender `/etc/caddy/stranos-apps-tls.caddy` dan hanya memasang plugin DNS pada mode `dns`.
+- **Konsekuensi**: Setup tanpa kredensial pihak ketiga; akses pertama subdomain baru beberapa detik lebih lambat dan dibatasi kuota Let's Encrypt per domain. Mode `dns` tidak berubah.
 
 <!-- Tambah ADR baru di bawah ini -->

@@ -113,6 +113,9 @@ Dengan release read-only, app yang disusupi tidak dapat mengubah kodenya sendiri
 ```caddy
 {
     email {$ACME_EMAIL}
+    on_demand_tls {
+        ask http://{$LISTEN_ADDR}/internal/tls/ask
+    }
     # admin API hanya lokal (default 127.0.0.1:2019)
 }
 
@@ -138,11 +141,13 @@ Dengan release read-only, app yang disusupi tidak dapat mengubah kodenya sendiri
     }
 }
 
+# Aset SPA, API, SSE, dan webhook dilayani oleh proses yang sama.
+# Sertifikat dashboard diterbitkan otomatis oleh Caddy (HTTP/TLS-ALPN).
+
 # Subdomain otomatis project
 *.{$APPS_DOMAIN} {
-    tls {
-        dns {$DNS_PROVIDER} {env.DNS_API_TOKEN}
-    }
+    # Di-render installer: on_demand (default) atau DNS-01 wildcard.
+    import /etc/caddy/stranos-apps-tls.caddy
     encode zstd gzip
     header -Server
     import /etc/caddy/apps.d/*.caddy

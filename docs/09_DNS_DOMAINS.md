@@ -37,21 +37,30 @@ Ganti `SERVER_IP` (IPv4) dan `SERVER_IPV6` (opsional).
 
 Satu record wildcard cukup; subdomain project baru langsung ter-resolve tanpa mengubah DNS lagi.
 
-## 3. Wildcard HTTPS (DNS challenge)
+## 3. HTTPS: on-demand (default) atau wildcard DNS
 
-Sertifikat `*.contohapp.dev` hanya bisa lewat **DNS-01**. Caddy perlu akses API DNS.
+Satu record wildcard `*` sudah cukup untuk kedua mode. Bedanya cara Caddy mendapatkan sertifikat.
 
-### Cloudflare (disarankan)
-1. Pindahkan nameserver `contohapp.dev` ke Cloudflare.
+### Mode default: on-demand TLS
+Caddy meminta sertifikat **per subdomain** saat handshake pertama. Tidak perlu token DNS atau plugin khusus. Caddy bertanya ke Stranos lewat `GET /internal/tls/ask?domain=blog.contohapp.dev` (hanya loopback); Stranos menjawab `200` bila slug project ada atau domain custom terverifikasi.
+
+Kelebihan: setup paling sederhana, satu record DNS, tanpa kredensial pihak ketiga. Kekurangan: akses pertama ke subdomain baru lebih lambat beberapa detik, dan Let's Encrypt membatasi sekitar 50 sertifikat per domain terdaftar per minggu. Untuk jumlah project normal di server sendiri, batas ini tidak terasa.
+
+Aktifkan dengan `TLS_MODE=on_demand` (default installer).
+
+### Opsional: wildcard certificate (DNS-01)
+Sertifikat `*.contohapp.dev` hanya bisa lewat **DNS-01** dan membutuhkan API DNS. Pilih ini bila punya banyak project atau ingin akses pertama instan.
+
+1. Pindahkan nameserver `contohapp.dev` ke Cloudflare (atau provider yang didukung).
 2. *My Profile → API Tokens → Create Token → Edit zone DNS*, batasi ke zone `contohapp.dev` saja.
-3. Simpan di `/etc/stranos/stranos.env`: `DNS_PROVIDER=cloudflare`, `DNS_API_TOKEN=...`
+3. Jalankan installer dengan `--tls-mode dns --dns-api-token ...` atau isi `/etc/stranos/stranos.env`:
+   `TLS_MODE=dns`, `DNS_PROVIDER=cloudflare`, `DNS_API_TOKEN=...`
 4. Caddy dibangun dengan plugin: `xcaddy build --with github.com/caddy-dns/cloudflare` (dikerjakan `install.sh`).
 5. Mode proxy awan oranye boleh dipakai setelah sertifikat terbit; set SSL mode **Full (strict)**. Pada awal setup, gunakan **DNS only**.
 
 Provider lain: ganti plugin dengan `github.com/caddy-dns/<provider>` (route53, digitalocean, hetzner, namecheap, dll) dan `DNS_PROVIDER` yang sesuai.
 
-### Tanpa API DNS: on-demand TLS
-Caddy meminta sertifikat per subdomain saat akses pertama, dengan endpoint `ask` ke Stranos (`GET /internal/tls/ask?domain=blog.contohapp.dev` → 200 bila slug ada). Kekurangan: akses pertama lebih lambat dan terkena rate limit Let's Encrypt (sekitar 50 sertifikat per domain terdaftar per minggu). Hanya sebagai cadangan.
+Installer merender `/etc/caddy/stranos-apps-tls.caddy` sesuai mode; `Caddyfile` meng-import file itu di blok `*.{$APPS_DOMAIN}`.
 
 ## 4. Firewall
 
@@ -59,7 +68,7 @@ Caddy meminta sertifikat per subdomain saat akses pertama, dengan endpoint `ask`
 |---|---|---|
 | 22/tcp | Masuk | SSH (batasi sumber bila bisa) |
 | 80/tcp, 443/tcp, 443/udp | Masuk | HTTP/HTTPS/HTTP3 |
-| 8080 | Lokal saja | Control plane, hanya `127.0.0.1` |
+| 8080 | Lokal saja | Control plane, hanya `127.0.0.1` (atau `LISTEN_ADDR` pilihan installer) |
 | 20000-29999 | Lokal saja | Port app, hanya `127.0.0.1` |
 
 ```
@@ -95,7 +104,7 @@ Rencana alur: user menambah `docs.contohnya.com`, Stranos menampilkan instruksi 
 dig +short dash.contohmu.com            # = SERVER_IP
 dig +short apa-saja.contohapp.dev       # = SERVER_IP
 curl -I https://dash.contohmu.com       # 200, sertifikat valid
-curl -I https://test.contohapp.dev      # 404 dari Caddy, sertifikat wildcard valid
+curl -I https://test.contohapp.dev      # 404 dari Caddy, sertifikat valid (on-demand atau wildcard)
 ```
 
 `install.sh` dan halaman admin `/setup` menjalankan pemeriksaan yang sama: resolusi A/AAAA untuk kedua domain, kecocokan dengan `PUBLIC_IP`, token DNS valid (uji membuat dan menghapus TXT `_acme-challenge` percobaan), port 80/443 terjangkau dari luar, dan menampilkan langkah yang masih kurang.
@@ -105,6 +114,8 @@ curl -I https://test.contohapp.dev      # 404 dari Caddy, sertifikat wildcard va
 | Gejala | Penyebab umum | Solusi |
 |---|---|---|
 | Sertifikat wildcard gagal | Token DNS salah/izin kurang | Cek token (Edit DNS zona yang benar), `journalctl -u caddy` |
+| On-demand menolak sertifikat | `ask` mengembalikan non-2xx | Pastikan project sudah dibuat dan `LISTEN_ADDR` benar |
+| Akses pertama subdomain lambat | Penerbitan on-demand saat handshake pertama | Normal; kunjungan berikutnya memakai cache |
 | Subdomain tidak ter-resolve | Record `*` belum ada/propagasi | Tunggu TTL, cek `dig` |
 | ERR_SSL di Cloudflare | Mode SSL bukan Full (strict) | Ubah mode atau matikan proxy sementara |
 | 404 setelah deploy | Snippet route tidak ada/Caddy belum reload | Cek `/etc/caddy/apps.d/<id>.caddy`, `caddy validate`, `systemctl reload caddy` |

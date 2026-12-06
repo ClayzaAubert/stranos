@@ -4,7 +4,9 @@ Satu **GitHub App** milik platform dipakai untuk: login user, akses repo yang di
 
 ## 1. Membuat GitHub App (sekali, oleh pemilik platform)
 
-Settings → Developer settings → GitHub Apps → New GitHub App. Alternatif otomatis: **manifest flow** (§8).
+Jalur normal: **manifest flow** dari halaman `/setup` (§8). Installer mencetak URL bootstrap `https://DASHBOARD_DOMAIN/setup?token=...`; admin klik **Create GitHub App**, GitHub menampilkan konfirmasi, lalu seluruh kredensial dikembalikan otomatis dan disimpan terenkripsi. Tidak ada field yang perlu disalin manual.
+
+Bila ingin membuat App manual (mis. otomasi atau GitHub Enterprise), gunakan Settings → Developer settings → GitHub Apps → New GitHub App dengan nilai berikut.
 
 | Field | Nilai |
 |---|---|
@@ -33,7 +35,7 @@ Settings → Developer settings → GitHub Apps → New GitHub App. Alternatif o
 
 **Subscribe to events**: `Workflow run`, `Installation` (otomatis), `Installation repositories` (otomatis).
 
-Setelah dibuat: catat App ID, Client ID, buat **Client secret**, dan **Generate a private key** (`.pem`). Simpan di `/etc/stranos/` dan env (`13_CONFIGURATION.md`).
+Setelah dibuat manual: catat App ID, Client ID, buat **Client secret**, dan **Generate a private key** (`.pem`). Simpan di `/etc/stranos/` dan env (`13_CONFIGURATION.md`). Nilai environment menang atas kredensial tersimpan.
 
 ## 2. Login user (user-to-server OAuth)
 
@@ -163,9 +165,20 @@ Mengapa `job_workflow_ref` penting: tanpa itu, siapa pun yang memiliki repo terd
 - Balas `202` segera, proses di goroutine dengan antrean terbatas.
 - Tabel perilaku event ada di `05_API.md` §9.
 
-## 8. Opsi: manifest flow (setup satu klik untuk admin)
+## 8. Manifest flow (setup satu klik untuk admin)
 
-Halaman `/setup` (hanya tersedia saat belum ada GitHub App terkonfigurasi) mengirim *manifest* ke `https://github.com/settings/apps/new?state=...`. GitHub membuat App dengan izin dan URL yang sudah benar, lalu mengalihkan dengan `code`; Stranos menukarnya lewat `POST /app-manifests/{code}/conversions` untuk mendapat `id`, `client_id`, `client_secret`, `webhook_secret`, `pem`, dan menyimpannya ke `/etc/stranos/`. Ini menghilangkan kesalahan konfigurasi manual. Dikerjakan di M2 sebagai nilai tambah.
+Alur yang dipakai installer:
+
+1. Installer membuat `SETUP_TOKEN` acak dan mencetak `https://DASHBOARD_DOMAIN/setup?token=...`.
+2. Halaman `/setup` (bisa diakses tanpa sesi selama App belum ada) meminta manifest ke `GET /api/v1/setup/github-app` dengan header `X-Setup-Token` atau query `token`. Server mengembalikan manifest dan `state` bertanda tangan yang berlaku 15 menit.
+3. Browser melakukan form POST ke `https://github.com/settings/apps/new?state=...` dengan field `manifest`. GitHub membuat App dengan izin, webhook, callback, dan setup URL yang benar.
+4. GitHub mengalihkan kembali ke `/setup/github-app/callback?code=...&state=...`. Server memverifikasi `state` (terikat token bootstrap atau sesi admin), menukar `code` lewat `POST /app-manifests/{code}/conversions`, lalu menyimpan `id`, `slug`, `client_id`, `client_secret`, `webhook_secret`, dan `pem` secara terenkripsi di tabel `settings`.
+5. Klien GitHub di proses yang sama dikonfigurasi ulang tanpa restart. Token bootstrap langsung tidak berlaku.
+6. Admin login lewat GitHub (App sudah bisa dipakai), lalu mengklik **Install GitHub App**.
+
+Manifest meminta izin `contents`, `workflows`, `actions`, `pull_requests` (write), `metadata` dan `emails` (read), serta event `workflow_run`. App dibuat `public` agar bisa diinstal di akun organisasi; akses dashboard tetap dibatasi `ALLOWED_GITHUB_LOGINS`.
+
+Bila App sudah ada dan admin ingin membuat ulang, endpoint yang sama menerima sesi admin + CSRF, bukan token bootstrap.
 
 ## 9. Batasan dan perilaku GitHub yang perlu diketahui
 

@@ -205,9 +205,21 @@ CREATE TABLE audit_log (
   KEY ix_audit_project (project_id, id),
   KEY ix_audit_user (user_id, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 0002_settings.sql
+-- Konfigurasi runtime dari wizard /setup. Nilai sudah dienkripsi aplikasi
+-- (AES-256-GCM, AAD `setting:<name>`) sebelum masuk tabel ini.
+CREATE TABLE settings (
+  name       VARCHAR(64)  NOT NULL,
+  value_enc  MEDIUMBLOB   NOT NULL,
+  updated_at DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 
 Catatan: `audit_log` sengaja tanpa foreign key agar riwayat bertahan saat project dihapus.
+
+`settings` menyimpan kredensial GitHub App hasil manifest flow (`github.app_id`, `github.slug`, `github.client_id`, `github.client_secret`, `github.webhook_secret`, `github.private_key`). Nilai environment dengan nama yang sama menang atas nilai tersimpan. Baris di tabel ini tidak boleh ditulis plaintext dan tidak ikut log.
 
 ## 4. State machine release
 
@@ -283,4 +295,4 @@ Dengan `skip-networking`, hanya unix socket yang aktif; set izin socket agar han
 
 - Harian via systemd timer: `mariadb-dump --single-transaction --routines stranos | gzip > /var/backups/stranos/stranos-$(date +%F).sql.gz`, simpan 7 hari.
 - Restore: hentikan `stranos`, `gunzip -c file | mariadb stranos`, jalankan `stranos migrate`, mulai ulang.
-- Data penting lain: `/etc/stranos/` (termasuk private key GitHub App dan `ENCRYPTION_KEY`). Tanpa `ENCRYPTION_KEY`, env var terenkripsi tidak dapat dipulihkan, jadi simpan salinannya di tempat aman.
+- Data penting lain: `/etc/stranos/stranos.env` (termasuk `ENCRYPTION_KEY`) dan tabel `settings` (kredensial GitHub App terenkripsi). Tanpa `ENCRYPTION_KEY`, env var user **dan** kredensial GitHub App tidak dapat dipulihkan; simpan salinan kunci di tempat aman terpisah dari backup DB.

@@ -198,6 +198,28 @@
       "github_app": "GitHub App",
       "db": "Database",
       "agent": "Socket agent"
+    },
+    "githubApp": {
+      "title": "GitHub App",
+      "pending": "Buat GitHub App agar Stranos bisa membaca repo, commit workflow, dan menerima webhook. GitHub mengisi semua kredensial secara otomatis.",
+      "configured": "Terhubung sebagai {slug}. Instal di akun atau organisasi untuk memberi akses repo.",
+      "create": "Buat GitHub App",
+      "creating": "Membuka GitHub…",
+      "install": "Instal GitHub App",
+      "signIn": "GitHub App sudah terhubung. Masuk dengan login GitHub yang diizinkan untuk menyelesaikan setup.",
+      "tokenLabel": "Token setup",
+      "tokenPlaceholder": "Token yang dicetak install.sh",
+      "tokenHint": "Installer mencetak URL sekali pakai /setup?token=… Token ini berhenti berlaku setelah App dibuat.",
+      "tokenRequired": "Masukkan token setup yang dicetak installer terlebih dahulu."
+    },
+    "appCallback": {
+      "title": "Menghubungkan GitHub App",
+      "working": "Menukar kode dengan GitHub dan menyimpan kredensial…",
+      "done": "GitHub App terhubung.",
+      "failed": "Gagal menghubungkan GitHub App.",
+      "missing": "GitHub kembali tanpa kode manifest. Mulai lagi dari halaman setup.",
+      "back": "Kembali ke setup",
+      "signIn": "Masuk dengan GitHub"
     }
   },
   "new": {

@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
   U[Developer / Browser] -->|HTTPS| CD[Caddy<br/>dashboard block]
-  V[Pengunjung] -->|HTTPS| CA[Caddy<br/>wildcard apps block]
+  V[Pengunjung] -->|HTTPS| CA[Caddy<br/>apps block + TLS]
   CD --> S[stranos<br/>control plane :8080]
   S --> DB[(MariaDB)]
   S -- unix socket --> AG[stranos-agent<br/>root, API sempit]
@@ -92,7 +92,9 @@ Keduanya meng-upsert release dengan kunci `(project_id, gh_run_id, gh_run_attemp
 ```
 /usr/local/bin/stranos, stranos-agent
 /etc/stranos/stranos.env                  # konfigurasi (0640 root:stranos)
-/etc/stranos/github-app.pem               # private key GitHub App (0640 root:stranos)
+/etc/stranos/stranos.env                   # env platform (0640 root:stranos)
+# Kredensial GitHub App hasil manifest disimpan terenkripsi di tabel `settings`.
+# /etc/stranos/github-app.pem hanya untuk override manual.
 /etc/stranos/env/<project_id>.env         # env app (0600 root:root)
 /etc/caddy/Caddyfile
 /etc/caddy/apps.d/<project_id>.caddy      # snippet route per project

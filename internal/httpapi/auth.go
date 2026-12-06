@@ -50,7 +50,8 @@ func safeNext(v string) string {
 
 // handleLogin starts the GitHub OAuth dance.
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
-	if s.Cfg.GitHubClientID == "" {
+	clientID := s.GH.ClientID()
+	if clientID == "" {
 		http.Redirect(w, r, "/login?error=github_error", http.StatusFound)
 		return
 	}
@@ -65,7 +66,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode, MaxAge: 600,
 	})
 	q := url.Values{}
-	q.Set("client_id", s.Cfg.GitHubClientID)
+	q.Set("client_id", clientID)
 	q.Set("redirect_uri", "https://"+s.Cfg.DashboardDomain+"/auth/github/callback")
 	q.Set("state", state)
 	q.Set("allow_signup", "false")

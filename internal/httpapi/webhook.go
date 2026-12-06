@@ -64,7 +64,8 @@ type installationPayload struct {
 }
 
 func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
-	if s.Cfg.GitHubWebhookSecret == "" {
+	secret := s.GH.WebhookSecret()
+	if secret == "" {
 		respondError(w, r, apperr.ErrUnavailable.Wrap(errors.New("webhook secret not configured")))
 		return
 	}
@@ -77,7 +78,7 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, apperr.ErrTooLarge)
 		return
 	}
-	if !github.VerifyWebhook(s.Cfg.GitHubWebhookSecret, body, r.Header.Get("X-Hub-Signature-256")) {
+	if !github.VerifyWebhook(secret, body, r.Header.Get("X-Hub-Signature-256")) {
 		respondError(w, r, apperr.ErrForbidden.Wrap(errors.New("bad signature")))
 		return
 	}

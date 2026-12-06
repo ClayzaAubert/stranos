@@ -29,6 +29,7 @@ export interface SystemInfo {
   dashboard_domain: string
   apps_domain: string
   github_app_slug: string
+  github_configured: boolean
   limits: { max_projects: number; max_artifact_mb: number }
   frameworks: string[]
 }

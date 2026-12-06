@@ -1,6 +1,8 @@
 # 13. Konfigurasi
 
-Semua konfigurasi dari environment variable, biasanya dimuat dari `/etc/stranos/stranos.env` oleh systemd (`EnvironmentFile`). Aplikasi memvalidasi saat start dan **menolak start** bila ada yang wajib namun kosong atau tidak valid, dengan pesan jelas.
+Sebagian besar konfigurasi berasal dari environment variable, biasanya dimuat dari `/etc/stranos/stranos.env` oleh systemd (`EnvironmentFile`). Aplikasi memvalidasi saat start dan **menolak start** bila ada yang wajib namun kosong atau tidak valid, dengan pesan jelas.
+
+Kredensial GitHub App adalah pengecualian: kredensial boleh kosong saat start dan dibuat lewat wizard `/setup` (manifest flow), lalu disimpan terenkripsi di tabel `settings`. Nilai environment, bila diisi, menang atas nilai tersimpan.
 
 ## 1. Umum
 
@@ -22,8 +24,9 @@ Semua konfigurasi dari environment variable, biasanya dimuat dari `/etc/stranos/
 | `PUBLIC_IP` | Ya | | IPv4 server (untuk pemeriksaan DNS) |
 | `PUBLIC_IPV6` | Tidak | | |
 | `ACME_EMAIL` | Ya | | Email akun sertifikat |
-| `DNS_PROVIDER` | Ya | `cloudflare` | Nama plugin `caddy-dns` |
-| `DNS_API_TOKEN` | Ya | | Token DNS untuk zona `APPS_DOMAIN` |
+| `TLS_MODE` | Tidak | `on_demand`¹ | `on_demand` (sertifikat per subdomain) atau `dns` (wildcard DNS-01) |
+| `DNS_PROVIDER` | Hanya `dns` | `cloudflare` | Nama plugin `caddy-dns` |
+| `DNS_API_TOKEN` | Hanya `dns` | | Token DNS untuk zona `APPS_DOMAIN` |
 | `RESERVED_SLUGS_EXTRA` | Tidak | | Tambahan slug reserved (koma) |
 
 ## 3. Database
@@ -39,6 +42,7 @@ Semua konfigurasi dari environment variable, biasanya dimuat dari `/etc/stranos/
 
 | Variabel | Wajib | Default | Keterangan |
 |---|---|---|---|
+| `SETUP_TOKEN` | Tidak² | | Token sekali pakai untuk bootstrap `/setup` sebelum GitHub App ada; dibuat installer |
 | `SESSION_SECRET` | Ya | | ≥ 32 byte, base64; penandatanganan cookie/CSRF |
 | `ENCRYPTION_KEY` | Ya | | 32 byte, base64; enkripsi env var dan token |
 | `ENCRYPTION_KEY_PREV` | Tidak | | Kunci lama untuk rotasi |
@@ -48,16 +52,23 @@ Semua konfigurasi dari environment variable, biasanya dimuat dari `/etc/stranos/
 | `SESSION_TTL_HOURS` | Tidak | `168` | |
 | `DEV_FAKE_LOGIN` | Tidak | `false` | Hanya `development` |
 
+Catatan:
+
+1. Bila `DNS_API_TOKEN` diisi dan `TLS_MODE` kosong, mode `dns` dipilih otomatis untuk kompatibilitas.
+2. `SETUP_TOKEN` hanya berlaku selama GitHub App belum terkonfigurasi. Setelah manifest flow berhasil, token di memori dihapus dan endpoint menolak bootstrap.
+
 ## 5. GitHub
+
+Kredensial GitHub App **tidak wajib di environment**. Jalur normal: installer tidak menanyakannya; admin membuka `/setup`, klik **Create GitHub App**, dan GitHub mengembalikan App ID, slug, client ID, client secret, webhook secret, serta private key. Nilai disimpan terenkripsi (AES-256-GCM) di tabel `settings` dengan AAD `setting:<nama>`.
 
 | Variabel | Wajib | Default | Keterangan |
 |---|---|---|---|
-| `GITHUB_APP_ID` | Ya | | |
-| `GITHUB_APP_SLUG` | Ya | | Dipakai untuk URL instalasi |
-| `GITHUB_CLIENT_ID` | Ya | | |
-| `GITHUB_CLIENT_SECRET` | Ya | | |
-| `GITHUB_PRIVATE_KEY_PATH` | Ya | `/etc/stranos/github-app.pem` | |
-| `GITHUB_WEBHOOK_SECRET` | Ya | | |
+| `GITHUB_APP_ID` | Tidak | | Override manual; menang atas nilai tersimpan |
+| `GITHUB_APP_SLUG` | Tidak | | Override manual; dipakai untuk URL instalasi |
+| `GITHUB_CLIENT_ID` | Tidak | | Override manual |
+| `GITHUB_CLIENT_SECRET` | Tidak | | Override manual |
+| `GITHUB_PRIVATE_KEY_PATH` | Tidak | `/etc/stranos/github-app.pem` | Hanya dibaca bila file ada |
+| `GITHUB_WEBHOOK_SECRET` | Tidak | | Override manual |
 | `OIDC_AUDIENCE` | Ya | `https://$DASHBOARD_DOMAIN` | Audience token OIDC |
 | `WORKFLOW_REPO` | Ya | | Mis. `ClayzaAubert/stranos-workflows` |
 | `WORKFLOW_FILE` | Tidak | `build.yml` | |
@@ -89,10 +100,12 @@ Semua konfigurasi dari environment variable, biasanya dimuat dari `/etc/stranos/
 ## 7. Berkas konfigurasi
 
 ```
-/etc/stranos/stranos.env       # 0640 root:stranos
-/etc/stranos/github-app.pem    # 0640 root:stranos
-/etc/stranos/env/<id>.env      # 0600 root:root (dibuat agent)
-/etc/caddy/Caddyfile           # dari deploy/Caddyfile.tmpl
+/etc/stranos/stranos.env            # 0640 root:stranos
+/etc/stranos/github-app.pem         # opsional, hanya untuk konfigurasi manual
+/etc/stranos/env/<id>.env           # 0600 root:root (dibuat agent)
+/etc/caddy/Caddyfile                # dari deploy/Caddyfile.tmpl
+/etc/caddy/stranos-apps-tls.caddy   # di-render installer: on_demand atau DNS-01
+DB tabel settings                   # kredensial GitHub App terenkripsi
 ```
 
 Contoh `stranos.env` (nilai dummy):
@@ -103,20 +116,22 @@ DASHBOARD_DOMAIN=dash.contohmu.com
 APPS_DOMAIN=contohapp.dev
 PUBLIC_IP=203.0.113.10
 ACME_EMAIL=admin@contohmu.com
-DNS_PROVIDER=cloudflare
-DNS_API_TOKEN=cf_xxxxxxxxx
+TLS_MODE=on_demand
 
 DB_DSN=stranos:CHANGEME@unix(/run/mysqld/mysqld.sock)/stranos?parseTime=true&loc=UTC&charset=utf8mb4&timeout=5s
 SESSION_SECRET=base64-32-bytes
 ENCRYPTION_KEY=base64-32-bytes
+SETUP_TOKEN=token-sekali-pakai
 ALLOWED_GITHUB_LOGINS=octocat
 
-GITHUB_APP_ID=123456
-GITHUB_APP_SLUG=stranos-app
-GITHUB_CLIENT_ID=Iv1.xxxxxxxx
-GITHUB_CLIENT_SECRET=xxxxxxxx
-GITHUB_PRIVATE_KEY_PATH=/etc/stranos/github-app.pem
-GITHUB_WEBHOOK_SECRET=xxxxxxxx
+# Kredensial GitHub App dibuat dari /setup dan disimpan di DB.
+# Isi variabel berikut hanya untuk override manual.
+# GITHUB_APP_ID=123456
+# GITHUB_APP_SLUG=stranos-app
+# GITHUB_CLIENT_ID=Iv1.xxxxxxxx
+# GITHUB_CLIENT_SECRET=xxxxxxxx
+# GITHUB_PRIVATE_KEY_PATH=/etc/stranos/github-app.pem
+# GITHUB_WEBHOOK_SECRET=xxxxxxxx
 OIDC_AUDIENCE=https://dash.contohmu.com
 WORKFLOW_REPO=ClayzaAubert/stranos-workflows
 ```
@@ -125,7 +140,7 @@ WORKFLOW_REPO=ClayzaAubert/stranos-workflows
 
 - Domain tidak tumpang tindih; format hostname valid.
 - `SESSION_SECRET`/`ENCRYPTION_KEY` panjang benar.
-- File private key ada dan dapat diparse.
+- Bila file private key ada, isinya valid dan dapat diparse.
 - Koneksi DB berhasil dan migrasi sesuai versi.
 - Socket agent dapat dijangkau (peringatan, bukan fatal, agar UI `/setup` tetap hidup).
 - `STRANOS_ENV=production` menolak `DEV_FAKE_LOGIN=true`.

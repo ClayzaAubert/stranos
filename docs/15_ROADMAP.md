@@ -73,7 +73,7 @@ Dokumen: `08` §5, `09`.
 - [ ] Pemeriksaan DNS/TLS (library untuk `/setup` dan `install.sh`)
 - [ ] Mode pause (503)
 
-**Selesai bila**: `https://<slug>.<APPS_DOMAIN>` melayani app dengan sertifikat wildcard valid; subdomain baru langsung aktif tanpa ubah DNS; app static disajikan Caddy tanpa proses.
+**Selesai bila**: `https://<slug>.<APPS_DOMAIN>` melayani app dengan sertifikat valid (on-demand default atau wildcard pilihan); subdomain baru langsung aktif tanpa ubah DNS; app static disajikan Caddy tanpa proses.
 
 ## M7. Dashboard lengkap
 Dokumen: `11`, `12`, `05` §5-8.
