@@ -13,8 +13,6 @@
   <img alt="MariaDB" src="https://img.shields.io/badge/db-MariaDB-003545?logo=mariadb&logoColor=white">
 </p>
 
-> **Status:** tahap perancangan. Spesifikasi lengkap ada di [`docs/`](docs/) dan implementasi dikerjakan bertahap sesuai [roadmap](docs/15_ROADMAP.md). Belum siap dipakai di produksi.
-
 ## Apa itu Stranos
 
 Stranos mengubah satu server kecil (1 GB RAM cukup) menjadi platform deploy:
